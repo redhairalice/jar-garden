@@ -215,18 +215,27 @@ const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; retur
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Gemini images: put img/<id>.webp and list the id here; the code drawing is used otherwise.
-const IMG_AVAIL = [];
+const IMG_AVAIL = ['moss_silk', 'asparagus', 'fittonia', 'daisy', 'snail', 'frog', 'mush_cap', 'stones'];
+// on-jar size of each picture (canvas units, before growth); pictures stand on their bottom edge
+const IMG_SIZE = { moss_silk: { w: 78 }, asparagus: { h: 170 }, fittonia: { w: 74 }, daisy: { h: 92 }, snail: { w: 72 }, frog: { w: 54 }, mush_cap: { w: 58 }, stones: { w: 62 } };
 const IMGS = {};
-IMG_AVAIL.forEach(id => { const im = new Image(); im.src = 'img/' + id + '.webp'; IMGS[id] = im; });
+IMG_AVAIL.forEach(id => { const im = new Image(); im.onload = () => { try { drawThumbs(); if (!$('#card').hidden && cardId === id) drawIcon($('#cardCv'), id, true); } catch (e) { } }; im.src = 'img/' + id + '.webp'; IMGS[id] = im; });
+const imgOK = id => { const im = IMGS[id]; return im && im.complete && im.naturalWidth > 0; };
+function drawImg(c, id, x, y, k = 1) {   // bottom-center anchored
+  const im = IMGS[id], z = IMG_SIZE[id], ar = im.naturalWidth / im.naturalHeight;
+  const w = (z.w || z.h * ar) * k, h = w / ar; c.drawImage(im, x - w / 2, y - h, w, h); return h;
+}
 
 // ================= encyclopedia =================
-const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['guest', '버섯과 손님', 'Visitors'], ['moment', '순간', 'Moments']];
+const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['guest', '버섯과 손님', 'Visitors'], ['moment', '순간', 'Moments'], ['deco', '소품', 'Decor']];
 const DEX = [
   { id: 'moss_silk', cat: 'plant', r: 1, ko: '비단이끼', en: 'Velvet moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '낮고 촘촘하게 깔려 병 속 물기를 오래 붙잡아 둬요. 직사광선보다 밝은 그늘을 좋아해요.', ne: 'A low, dense carpet that holds moisture. Prefers bright shade to direct sun.' },
   { id: 'moss_pine', cat: 'plant', r: 1, ko: '솔이끼', en: 'Haircap moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '작은 소나무 숲처럼 뾰족뾰족 서 있어요. 빛을 좋아해서 밝은 자리에서 잘 자라요.', ne: 'Stands up like a tiny pine forest. Loves light.' },
   { id: 'fern', cat: 'plant', r: 1, ko: '고사리', en: 'Fern', hk: '흙 속에 포자가 숨어 있을지도 몰라요.', he: 'Spores may be hiding in the soil.', nk: '돌돌 말린 새순이 며칠에 걸쳐 천천히 펼쳐져요. 그늘과 습기를 좋아해요.', ne: 'Its curled fiddlehead unrolls over a few days. Likes shade and moisture.' },
   { id: 'fittonia', cat: 'plant', r: 2, ko: '피토니아', en: 'Fittonia', hk: '식물 가게에서 모종을 팔아요.', he: 'The plant shop sells seedlings.', nk: '잎맥이 그물처럼 하얗게 빛나요. 목이 마르면 축 늘어졌다가 물기를 찾으면 금방 일어나요.', ne: 'Its veins glow like a white net. Droops when thirsty, perks up fast.' },
   { id: 'sorrel', cat: 'plant', r: 2, ko: '괭이밥', en: 'Wood sorrel', hk: '흙 속에 숨어 있던 씨앗. 하룻밤 지나고 다시 열어 보면…', he: 'A seed hidden in the soil. Come back after a night…', nk: '하트 잎 세 장이 모여 있어요. 밤이 되면 잎을 접고 잠들어요.', ne: 'Three heart-shaped leaves. It folds them up to sleep at night.' },
+  { id: 'asparagus', cat: 'plant', r: 2, ko: '아스파라거스 고사리', en: 'Asparagus fern', hk: '식물 가게에서 팔아요.', he: 'Sold at the plant shop.', nk: '깃털처럼 가느다란 잎이 병 뒤편을 안개처럼 채워 줘요. 사실 고사리가 아니라 아스파라거스의 친척이에요.', ne: 'Feathery leaves fill the back of the jar like mist. Not a true fern but an asparagus relative.' },
+  { id: 'daisy', cat: 'plant', r: 2, ko: '작은 데이지', en: 'Little daisy', hk: '식물 가게에서 팔아요. 햇빛을 좋아해요.', he: 'Sold at the plant shop. Loves sun.', nk: '햇빛을 잘 받으면 하얀 꽃이 피어요. 꽃밭 병의 예고편 같은 식물이에요.', ne: 'Blooms white when it gets enough sun.' },
   { id: 'violet', cat: 'plant', r: 3, ko: '숲 제비꽃', en: 'Wood violet', hk: '숲 흙으로 만든 병에서, 아주 가끔 싹이 튼대요.', he: 'Now and then it sprouts in jars made with forest soil.', nk: '숲 흙에 섞여 온 귀한 씨앗. 보랏빛 꽃이 피면 사진을 꼭 남겨 두세요.', ne: 'A rare seed that came with the forest soil.' },
   { id: 'root', cat: 'spirit', r: 1, ko: '뿌리 요정', en: 'Root sprite', hk: '뚜껑을 닫으면 누군가 흙에서 얼굴을 내밀어요.', he: 'Close the lid and someone peeks out of the soil.', nk: '흙 속을 오가며 흙을 폭신하게 만들고 양분을 돌려요. 실제 병에서는 지렁이가 하는 일이에요.', ne: 'Tunnels through the soil, keeping it fluffy and fed. In a real jar, earthworms do this.' },
   { id: 'dew', cat: 'spirit', r: 1, ko: '이슬 솜뭉치', en: 'Dew puff', hk: '곰팡이가 생기면 누군가 닦아 먹으러 와요.', he: 'When mold appears, someone comes to eat it.', nk: '민들레 홀씨처럼 통통 튀며 곰팡이를 닦아 먹어요. 실제 병에서는 톡토기가 하는 일이에요.', ne: 'Bounces like a dandelion seed and eats mold. In a real jar, springtails do this.' },
@@ -237,9 +246,12 @@ const DEX = [
   { id: 'dew_pink', cat: 'spirit', r: 3, ko: '분홍 솜뭉치', en: 'Pink dew puff', hk: '아기 솜뭉치 가운데 아주 드물게…', he: 'Very rarely among baby puffs…', nk: '노을빛 솜털. 분홍 솜뭉치끼리 모여 살면 분홍 아기가 더 자주 태어난대요.', ne: 'Sunset-colored fluff. Rumor says pink puffs together have more pink babies.' },
   { id: 'pebble_acorn', cat: 'spirit', r: 3, ko: '도토리 뚱이', en: 'Acorn roly', hk: '아기 뚱이 가운데 아주 드물게…', he: 'Very rarely among baby rolies…', nk: '조약돌 대신 도토리 껍질을 쓰고 태어났어요.', ne: 'Born wearing an acorn cap instead of a pebble.' },
   { id: 'root_bud', cat: 'spirit', r: 3, ko: '꽃눈 요정', en: 'Bud sprite', hk: '아기 뿌리 요정 가운데 아주 드물게…', he: 'Very rarely among baby root sprites…', nk: '머리에 새싹 대신 분홍 꽃봉오리가 달려 있어요.', ne: 'Has a pink bud instead of a sprout.' },
-  { id: 'mush_cap', cat: 'guest', r: 1, ko: '꼬마 갓버섯', en: 'Tiny cap', hk: '아주 촉촉한 날 저절로 돋아나요.', he: 'Pops up on very damp days.', nk: '하루쯤 머물다 사라지는 손님이에요. 흙 속 균사가 잘 지낸다는 신호예요.', ne: 'Stays about a day. A sign the fungi in the soil are happy.' },
+  { id: 'mush_cap', cat: 'guest', r: 1, ko: '파스텔 버섯 무리', en: 'Pastel mushrooms', hk: '아주 촉촉한 날 저절로 돋아나요.', he: 'Pops up on very damp days.', nk: '하루쯤 머물다 사라지는 손님이에요. 흙 속 균사가 잘 지낸다는 신호예요.', ne: 'Stays about a day. A sign the fungi in the soil are happy.' },
   { id: 'mush_bell', cat: 'guest', r: 2, ko: '종 버섯', en: 'Bell cap', hk: '커튼을 닫아 어둑하고 촉촉할 때…', he: 'When it is dim and damp behind the curtain…', nk: '가느다란 다리에 종 모양 갓. 어두운 날을 좋아해요.', ne: 'A bell on a thin stem. Likes dim days.' },
   { id: 'slime', cat: 'guest', r: 2, ko: '노란 점균', en: 'Yellow slime mold', hk: '곰팡이가 조금 남아 있는 습한 병에…', he: 'In a damp jar with a bit of mold left…', nk: '버섯도 곰팡이도 아닌 신기한 생물. 그물 모양으로 천천히 기어 다녀요.', ne: 'Neither mushroom nor mold. Creeps slowly in a net shape.' },
+  { id: 'snail', cat: 'guest', r: 2, ko: '흰껍질 달팽이', en: 'White-shell snail', hk: '낙엽이 쌓인 아주 촉촉한 병에 찾아온대요.', he: 'Visits very damp jars with fallen leaves.', nk: '이끼 바위 위에서 천천히 쉬어 가요. 사흘쯤 머물다 떠나요.', ne: 'Rests slowly on a mossy stone, then leaves after about three days.' },
+  { id: 'frog', cat: 'guest', r: 3, ko: '꼬마 청개구리', en: 'Little tree frog', hk: '아주아주 습하고 어둑한 날, 아무도 모르게…', he: 'On a very damp, dim day, quietly…', nk: '어디서 왔는지 아무도 몰라요. 하루만 머무는 귀한 손님이에요.', ne: 'Nobody knows where it came from. A rare one-day guest.' },
+  { id: 'stones', cat: 'deco', r: 1, ko: '하얀 강자갈과 수정', en: 'White pebbles & crystal', hk: '식물 가게에서 팔아요.', he: 'Sold at the plant shop.', nk: '반들반들한 강자갈 사이에 작은 수정 조각이 숨어 있어요. 병이 한결 환해져요.', ne: 'Smooth river pebbles with a little crystal hidden among them.' },
   { id: 'm_fog', cat: 'moment', r: 1, ko: '첫 결로', en: 'First fog', hk: '유리에 김이 서리면 닦아 보세요.', he: 'Wipe the glass when it fogs up.', nk: '닫힌 병 속 물이 돌고 있다는 증거예요. 아침마다 조금씩 맺혀요.', ne: 'Proof that water is cycling in the closed jar.' },
   { id: 'm_unfurl', cat: 'moment', r: 1, ko: '고사리가 펼쳐진 날', en: 'The fern unfurls', hk: '돌돌 말린 새순을 지켜보세요.', he: 'Watch the curled fiddlehead.', nk: '말려 있던 새순이 활짝 펴진 날.', ne: 'The day the fiddlehead opened.' },
   { id: 'm_morning', cat: 'moment', r: 2, ko: '아침 이슬', en: 'Morning dew', hk: '아침에 병을 열어 보세요.', he: 'Look at the jar in the morning.', nk: '밤새 식은 유리에 이슬이 송송.', ne: 'Dew beads on glass cooled overnight.' },
@@ -250,11 +262,12 @@ const DEXI = Object.fromEntries(DEX.map(d => [d.id, d]));
 const PLANT = {
   moss_silk: { light: [35, 75], rate: .010 }, moss_pine: { light: [60, 100], rate: .010 },
   fern: { light: [30, 72], rate: .008 }, fittonia: { light: [30, 68], rate: .009 },
-  sorrel: { light: [50, 95], rate: .012 }, violet: { light: [40, 85], rate: .008 },
+  sorrel: { light: [50, 95], rate: .012 }, asparagus: { light: [30, 80], rate: .008 }, daisy: { light: [60, 100], rate: .010 }, violet: { light: [40, 85], rate: .008 },
 };
 const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
   { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
+  { id: 'asparagus', kind: 'plant', price: 25, max: 1 }, { id: 'daisy', kind: 'plant', price: 25, max: 2 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
   { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
 ];
 const DESIGN = [
@@ -273,7 +286,7 @@ const CURTAIN = [{ ko: '활짝', en: 'Open', L: 95 }, { ko: '레이스', en: 'La
 // ================= state =================
 function newState() {
   return { v: 1, phase: 'design', design: {}, step: 0, created: Date.now(), lastReal: Date.now(), jh: 0, coins: 0, curtain: 1, vent: 0, vents: 0,
-    H: 70, M: 0, N: 60, litter: 0, fog: new Array(FW * FH).fill(0), plants: [], sp: [], mush: [], mold: [], dex: {}, log: [], br: {}, flags: {},
+    H: 70, M: 0, N: 60, litter: 0, fog: new Array(FW * FH).fill(0), plants: [], sp: [], mush: [], deco: [], mold: [], dex: {}, log: [], br: {}, flags: {},
     intro: { pause: null }, wipe: { day: '', n: 0 }, checkDay: '' };
 }
 let S;
@@ -312,7 +325,7 @@ function lightAt(ts) {
 function addFog(a) { for (let i = 0; i < S.fog.length; i++) S.fog[i] = clamp(S.fog[i] + a * rnd(.5, 1.5), 0, 1); }
 function fit(v, [a, b], soft) { return v >= a && v <= b ? 1 : Math.max(.1, 1 - (v < a ? a - v : v - b) / soft); }
 function freeX() {
-  const used = S.plants.filter(p => !p.id.startsWith('moss')).map(p => p.x).concat(S.mush.map(m => m.x));
+  const used = S.plants.filter(p => !p.id.startsWith('moss')).map(p => p.x).concat(S.mush.map(m => m.x), (S.deco || []).map(d => d.x));
   const slots = [100, 140, 180, 220, 260, 300].filter(x => used.every(u => Math.abs(u - x) > 30));
   return slots.length ? slots[(Math.random() * slots.length) | 0] : rnd(100, 300);
 }
@@ -381,7 +394,14 @@ function tick(ts) {
     }
   }
   // visitors
-  S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < 36);
+  const LIFE = { snail: 72, frog: 24, slime: 48 };
+  S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < (LIFE[m.id] || 36));
+  if (live && !vent && S.H > 84 && S.litter > .8 && !S.mush.some(m => m.id === 'snail') && Math.random() < .006) {
+    S.mush.push({ id: 'snail', x: freeX(), age: 0 }); log('흰껍질 달팽이가 쉬어 가요.', 'A white-shell snail stopped by.'); discover('snail');
+  }
+  if (live && !vent && S.H > 88 && (L < 50) && !S.mush.some(m => m.id === 'frog') && Math.random() < .0025) {
+    S.mush.push({ id: 'frog', x: freeX(), age: 0 }); log('꼬마 청개구리가 나타났어요!', 'A little tree frog appeared!'); discover('frog');
+  }
   if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .012 * (L < 50 ? 1.6 : 1)) {
     const r = Math.random();
     const id = S.M > 15 && r < .35 ? 'slime' : (S.curtain === 2 && r < .6 ? 'mush_bell' : 'mush_cap');
@@ -406,7 +426,7 @@ function introBeat(h) {
     case 26: S.M = 12; syncMold(); guide(TR('어? 흙 위에 하얀 곰팡이가 피었어요.', 'Oh? White mold appeared on the soil.')); break;
     case 31: addSpirit('dew', { x: S.mold[0] ? S.mold[0].x : 200 }); discover('dew'); guide(TR('이슬 솜뭉치가 곰팡이를 먹으러 왔어요! 정령을 눌러 보세요.', 'A dew puff came to eat the mold! Tap a sprite.')); break;
     case 48: { const f = addPlant('fern', .1); f.g = .1; discover('fern'); guide(TR('흙 속 포자에서 고사리 새순이 돋았어요. 돌돌 말려 있죠?', 'A fern sprouted from spores in the soil. See the curl?')); break; }
-    case 62: S.mush.push({ id: 'mush_cap', x: freeX(), age: 0 }); discover('mush_cap'); guide(TR('촉촉한 밤사이 꼬마 갓버섯이 돋았어요.', 'A tiny cap popped up overnight.')); break;
+    case 62: S.mush.push({ id: 'mush_cap', x: freeX(), age: 0 }); discover('mush_cap'); guide(TR('촉촉한 밤사이 파스텔 버섯 무리가 돋았어요.', 'Pastel mushrooms popped up overnight.')); break;
     case 72: if (!count('pebble')) { S.coins = Math.max(S.coins, 22); S.intro.pause = 'shop'; guide(TR('코인이 모였어요. 가게에서 조약돌 뚱이를 데려와 볼까요?', 'You have coins now. Adopt a pebble roly at the shop?')); } break;
     case 84: S.plants.forEach(p => { if (p.id === 'fern') p.g = Math.max(p.g, .62); }); discover('m_unfurl'); guide(TR('고사리가 활짝 펼쳐졌어요.', 'The fern has unfurled.')); break;
     case 100: goLive(); break;
@@ -729,14 +749,33 @@ function drawScene(now) {
   const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) leaf(c, 80 + LR() * 240, sy - 1, 7, 3, LR() * 3, ['#b5793d', '#c99a4a', '#9a6a3a'][i % 3]);
   S.mold.forEach(m => drawMoldSpot(c, m.x, sy - 3, m.r * 1.3));
   // plants
-  S.plants.forEach(p => { if (p.id.startsWith('moss')) return; c.save(); c.translate(p.x, sy); c.scale(SPR, SPR); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); hlRing(c, p.id, p.x, sy - 30, 34, now); });
+  const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
+  const order = S.plants.filter(p => !p.id.startsWith('moss')).sort((a, b) => (b.id === 'asparagus') - (a.id === 'asparagus'));
+  order.forEach(p => {
+    let hh = 40;
+    if (imgOK(p.id)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .92; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, p.x, sy + 4, plantK(p)); c.restore(); }
+    else { c.save(); c.translate(p.x, sy); c.scale(SPR, SPR); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); }
+    hlRing(c, p.id, p.x, sy - Math.min(hh, 60) / 2 - 6, 34, now);
+  });
   const fm = layerF('moss', now), mosses = S.plants.filter(p => p.id.startsWith('moss'));
   if (fm > 0) {
     const ids = mosses.length ? mosses : [{ id: S.design.moss, g: .25, hp: 1 }];
     const span = (JX1 - JX0 - 8) / ids.length;
-    ids.forEach((p, i) => { c.save(); c.translate(JX0 + 4 + span * (i + .5), sy + 2); c.scale(1.2, 1.25 * fm); drawMossTuft(c, p.id, span / 1.2, p.g, p.hp, 11 + i); c.restore(); });
+    ids.forEach((p, i) => {
+      const x0 = JX0 + 4 + span * i;
+      if (imgOK(p.id)) {   // a row of overlapping moss cushions
+        const RR = mulberry32(21 + i), n = Math.max(2, Math.round(span / 46)), k = (.55 + .5 * p.g) * fm;
+        c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)';
+        for (let j = 0; j < n; j++) drawImg(c, p.id, x0 + (j + .5) * span / n + (RR() - .5) * 10, sy + 10 + RR() * 4, k * (.8 + RR() * .4));
+        c.restore();
+      } else { c.save(); c.translate(x0 + span / 2, sy + 2); c.scale(1.2, 1.25 * fm); drawMossTuft(c, p.id, span / 1.2, p.g, p.hp, 11 + i); c.restore(); }
+    });
   }
-  S.mush.forEach(m => { c.save(); c.translate(m.x, sy - 2); c.scale(SPR, SPR); drawMush(c, m.id); c.restore(); hlRing(c, m.id, m.x, sy - 16, 20, now); });
+  (S.deco || []).forEach(d => { if (imgOK(d.id)) drawImg(c, d.id, d.x, sy + 8); hlRing(c, d.id, d.x, sy - 10, 30, now); });
+  S.mush.forEach(m => {
+    if (imgOK(m.id)) { const hh = drawImg(c, m.id, m.x, sy + 6); hlRing(c, m.id, m.x, sy + 6 - hh / 2, 32, now); }
+    else { c.save(); c.translate(m.x, sy - 2); c.scale(SPR, SPR); drawMush(c, m.id); c.restore(); hlRing(c, m.id, m.x, sy - 16, 20, now); }
+  });
   // dew puffs & rolies
   S.sp.forEach(s => {
     if (s.k === 'root') return;
@@ -782,8 +821,6 @@ function drawScene(now) {
   else if (S.curtain === 2) { c.fillStyle = 'rgba(70,45,35,.10)'; c.fillRect(0, 0, CW, CH); }
 }
 function drawSprite(c, id, o = {}) {
-  const im = IMGS[id] || (o.baby && IMGS[id + '_baby']);
-  if (im && im.complete && im.naturalWidth) { const s = (o.baby ? .65 : 1) * 40; c.drawImage(im, -s / 2, -s / 2, s, s); return; }
   if (id === 'root') drawRoot(c, o); else if (id === 'dew') drawDew(c, o); else if (id === 'pebble') drawPebble(c, o);
   else if (PLANT_DRAW[id]) PLANT_DRAW[id](c, o);
 }
@@ -791,12 +828,15 @@ function drawSprite(c, id, o = {}) {
 function drawIcon(cvs, id, found = true) {
   const c = cvs.getContext('2d'), S0 = cvs.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S0, S0);
   const k = S0 / 64; c.setTransform(k, 0, 0, k, 0, 0);
-  c.fillStyle = found ? '#f1ead9' : '#e8e1d0'; ell(c, 32, 32, 30, 30); c.fill();
+  if (found) { c.fillStyle = '#f1ead9'; ell(c, 32, 32, 30, 30); c.fill(); }
   const d = DEXI[id];
   const base = { v: '', baby: false, g: 1, hp: 1, t: 0 };
   c.save();
   if (!d) { /* shopkeeper */ c.translate(32, 36); c.fillStyle = '#7da35d'; ell(c, 0, 18, 16, 12); c.fill(); c.fillStyle = '#f3dcb8'; ell(c, 0, 0, 12, 12); c.fill(); c.fillStyle = '#d78b55'; c.beginPath(); c.ellipse(0, -8, 15, 5, 0, Math.PI, 0); c.fill(); ell(c, 0, -10, 8, 6); c.fill(); face(c, 0, 1, 1); c.restore(); return; }
-  if (d.cat === 'spirit') {
+  if (imgOK(id)) {   // fit the picture inside the round badge
+    const im = IMGS[id], ar = im.naturalWidth / im.naturalHeight, w = ar > 1 ? 50 : 50 * ar, h = w / ar;
+    c.drawImage(im, 32 - w / 2, 32 - h / 2, w, h);
+  } else if (d.cat === 'spirit') {
     const k2 = id.split('_')[0], v = { dew_pink: 'pink', pebble_acorn: 'acorn', root_bud: 'bud' }[id] || '';
     c.translate(32, 36); c.scale(1.35, 1.35); drawSprite(c, k2, { ...base, v, baby: id.endsWith('_baby') });
   } else if (d.cat === 'plant') {
@@ -911,6 +951,7 @@ function renderSpecies() {
   S.sp.forEach(s => add(spKey(s), SPCOL[spKey(s)] || SPCOL[s.k]));
   S.plants.forEach(p => add(p.id, '#6fa34f', Math.round(p.g * 100) + '%'));
   S.mush.forEach(m => add(m.id, '#d59a5c'));
+  (S.deco || []).forEach(d => add(d.id, '#c9c4b8'));
   $('#splist').innerHTML = rows.size ? [...rows].map(([k, r]) => `<button class="sp${fx.hl && fx.hl.k === k ? ' on' : ''}" data-sp="${k}"><i style="background:${r.col}"></i>${esc(nm(DEXI[k]))}<span>${r.extra ? TR('자람 ', 'grown ') + r.extra : '×' + r.n}</span></button>`).join('')
     : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
 }
@@ -994,7 +1035,7 @@ function advice() {
 }
 function openShop() {
   const items = SHOP.map(it => {
-    const d = DEXI[it.id], n = it.kind === 'spirit' ? count(it.id) : S.plants.filter(p => p.id === it.id).length;
+    const d = DEXI[it.id], n = it.kind === 'spirit' ? count(it.id) : it.kind === 'deco' ? (S.deco || []).filter(x => x.id === it.id).length : S.plants.filter(p => p.id === it.id).length;
     const max = it.kind === 'spirit' ? 5 : it.max, full = n >= max;
     return `<div class="shop-item"><canvas width="104" height="104" data-icon="${it.id}"></canvas><div class="t"><b>${nm(d)}</b>${esc(LANG === 'en' ? d.ne : d.nk).split('. ')[0]}.</div>
       <button class="buy" data-buy="${it.id}" ${full || S.coins < it.price ? 'disabled' : ''}>${full ? TR('가득', 'Full') : '🪙 ' + it.price}</button></div>`;
@@ -1007,7 +1048,7 @@ function openShop() {
 function buy(id) {
   const it = SHOP.find(s => s.id === id); if (!it || S.coins < it.price) return;
   S.coins -= it.price; S.vent = Math.max(S.vent, 1); S.H = Math.max(30, S.H - 8); fx.liftT = performance.now();
-  if (it.kind === 'spirit') addSpirit(id); else addPlant(id, .2);
+  if (it.kind === 'spirit') addSpirit(id); else if (it.kind === 'deco') (S.deco = S.deco || []).push({ id, x: freeX() }); else addPlant(id, .2);
   log(josa(DEXI[id].ko, '을', '를') + ' 병에 넣었어요.', DEXI[id].en + ' joined the jar.');
   if (S.intro.pause === 'shop') { S.intro.pause = null; guide(TR('뚱이가 낙엽을 먹고 흙으로 돌려보내 줄 거예요.', 'The roly will turn fallen leaves back into soil.')); }
   sheetClose = null; closeSheet(); discover(id); save();
@@ -1049,10 +1090,10 @@ $('#btnHelp').onclick = openHelp;
 $('#btnTerms').onclick = () => openSheet(`<h2>${TR('이용 안내', 'Terms of use')}${X()}</h2>${termsHTML()}`);
 $('#btnLang').onclick = () => { LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem(LKEY, LANG); } catch (e) { } if (S.guide) guide(null); renderAll(); };
 // ---- discovery card ----
-let cardOpen = false;
+let cardOpen = false, cardId = null;
 function showNextCard() {
   if (cardOpen || !cardQ.length) return;
-  const id = cardQ.shift(), d = DEXI[id]; cardOpen = true;
+  const id = cardQ.shift(), d = DEXI[id]; cardOpen = true; cardId = id;
   $('#cardK').textContent = TR('새로 발견!', 'New discovery!'); $('#cardN').textContent = nm(d); $('#cardS').textContent = '★'.repeat(d.r);
   $('#cardT').textContent = LANG === 'en' ? d.ne : d.nk; $('#cardOk').textContent = TR('도감에 넣기  +🪙5', 'Add to guide  +🪙5');
   drawIcon($('#cardCv'), id, true); $('#card').hidden = false; renderAll();
