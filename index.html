@@ -213,6 +213,7 @@ const TR = (ko, en) => LANG === 'en' ? en : ko;
 const nm = o => LANG === 'en' ? o.en : o.ko;
 const DEV = /[?&#]dev/.test(location.href);
 const HOUR_MS = 5 * 60 * 1000;          // 1 jar hour = 5 real minutes  (1 jar day = 2 h)
+const REAL_MS_PER_JAR_DAY = 2 * 3600e3;
 const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
 const CW = 400, CH = 480;
 const TCX = 200, TW = 290;   // the game's 1-D x across the jar runs JX0..JX1; the scene maps it onto the soil
@@ -377,6 +378,9 @@ try { S = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { S = nu
 if (!S || S.v !== 1) S = newState();
 if (!S.themeId) S.themeId = 'mossForest';   // saves from before themes hold the moss jar
 if (!S.jars) S.jars = {};
+if (!S.flags) S.flags = {};
+if (!S.flags.day2ByJar) S.flags.day2ByJar = {};
+if (S.flags.day2 && !S.flags.day2ByJar.mossForest) S.flags.day2ByJar.mossForest = 1; // migrate the old shared milestone flag
 // S holds the jar on screen; the other jars wait in S.jars[themeId] with these fields (coins, guide and flags are shared)
 const JAR_KEYS = ['phase', 'design', 'step', 'created', 'lastReal', 'jh', 'curtain', 'vent', 'vents', 'H', 'M', 'N', 'litter', 'fog', 'plants', 'sp', 'mush', 'deco', 'mold', 'log', 'br', 'intro', 'liveAt', 'day2At', 'hist'];
 const pickJar = () => Object.fromEntries(JAR_KEYS.map(k => [k, S[k]]));
@@ -550,15 +554,16 @@ function goLive() {
 function checkMilestones() {
   const now = Date.now();
   if (S.phase !== 'live') return;
-  if (!S.flags.day2 && now >= S.day2At) {
-    S.flags.day2 = 1;
+  if (!S.flags.day2ByJar[S.themeId] && now >= S.day2At) {
+    S.flags.day2ByJar[S.themeId] = 1;
     addPlant('sorrel', .3);
     const r = S.sp.find(s => s.k === 'root' && !s.baby);
     addSpirit('root', { baby: true, gen: 2, x: r ? r.x + 24 : 200 });
     log('깜짝 발견! 흙 속에 숨어 있던 씨앗이 싹트고, 아기 뿌리 요정이 태어났어요.', 'Surprise! A hidden seed sprouted, and a baby root sprite was born.');
     discover('sorrel'); discover('root_baby');
   }
-  if (!S.flags.jar2 && now >= S.liveAt + 44 * 3600e3) {
+  // Day 3 starts after two complete jar-days (4 real hours at the current time scale).
+  if (!S.flags.jar2 && now >= S.liveAt + 2 * REAL_MS_PER_JAR_DAY) {
     S.flags.jar2 = 1; log('새 병이 열렸어요: 화사한 꽃밭', 'A new jar unlocked: Flower Meadow');
     toastSheet(TR('새 병이 열렸어요!', 'A new jar unlocked!'), TR('화사한 꽃밭 병을 선반에 올려 두었어요. 선반에서 눌러 직접 꾸며 보세요.', 'The Flower Meadow jar is on your shelf. Tap it to build it.'));
   }
