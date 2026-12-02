@@ -225,15 +225,76 @@ function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; le
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Gemini images: put img/<id>.webp and list the id here; the code drawing is used otherwise.
-const IMG_AVAIL = ['moss_silk', 'asparagus', 'fittonia', 'daisy', 'snail', 'frog', 'mush_cap', 'stones'];
+// ================= jar themes =================
+// Look only (textures, pictures, colours, light, decorations), kept apart from the game rules.
+// Texture keys are material ids (see MAT); paths match the Gemini file names. A missing file falls back to the drawn version.
+const JAR_THEMES = {
+  mossForest: {
+    id: 'mossForest', name: { ko: '숲속 이끼 병', en: 'Mossy Forest' }, mood: 'natural',
+    unlock: 'start', intro: true, starter: [],
+    palette: { background: '#182019', glassTint: '#dce9df', highlight: '#f4f1d8', glow: '#b7d695' },
+    // soil: one material per soil choice (or one string for both); surface: the choices for the top layer
+    materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['moss_silk', 'moss_pine'] },
+    assets: {
+      textures: { gravel: 'img/gravel.webp', char: 'img/charcoal.webp', soilF: 'img/forest-soil.webp', soilP: 'img/potting-mix.webp', moss_silk: 'img/moss-cushion.webp', moss_pine: 'img/moss-fern.webp' },
+      plants: { fern: 'img/fern.webp', fittonia: 'img/fittonia.webp' },
+    },
+    lighting: { temperature: 'soft-daylight', direction: 'upper-left', intensity: .75 },
+  },
+  flowerMeadow: {
+    id: 'flowerMeadow', name: { ko: '화사한 꽃밭', en: 'Flower Meadow' }, mood: 'bright',
+    unlock: 'jar2', intro: false, starter: ['daisy', 'clover'],
+    palette: { background: '#293323', glassTint: '#e5eee0', highlight: '#fff3dc', glow: '#f9d87c' },
+    materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['meadowGround', 'moss_silk'] },
+    assets: {
+      textures: { gravel: 'img/gravel.webp', char: 'img/charcoal.webp', soilF: 'img/forest-soil.webp', soilP: 'img/potting-mix.webp', meadowGround: 'img/meadow-ground.webp', moss_silk: 'img/moss-cushion.webp' },
+      plants: { daisy: 'img/daisy.webp', violet: 'img/violet.webp', clover: 'img/clover.webp' },
+    },
+    lighting: { temperature: 'warm-daylight', direction: 'upper-left', intensity: .95 },
+  },
+  spaceGarden: {
+    id: 'spaceGarden', name: { ko: '우주 정원', en: 'Space Garden' }, mood: 'cosmic-miniature',
+    unlock: 'soon', intro: false, starter: [],
+    palette: { background: '#111629', glassTint: '#b9d8f0', highlight: '#e6f4ff', glow: '#8fcfff' },
+    materials: { base: 'moonGravel', charcoal: 'char', soil: 'lunarSoil', surface: ['cosmicGround'] },
+    assets: {
+      textures: { moonGravel: 'img/moon-gravel.webp', char: 'img/charcoal.webp', lunarSoil: 'img/lunar-soil.webp', cosmicGround: 'img/cosmic-ground.webp' },
+      decorations: { planet: 'img/mini-planet.webp', crystal: 'img/space-crystal.webp', starPlant: 'img/star-plant.webp' },
+    },
+    lighting: { temperature: 'cool-glow', direction: 'upper-right', intensity: .65 },
+  },
+};
+function getJarTheme(themeId) { return JAR_THEMES[themeId] ?? JAR_THEMES.mossForest; }
+const theme = () => getJarTheme(S && S.themeId);
+const THEMES = Object.values(JAR_THEMES);
+const SURFACES = new Set(THEMES.flatMap(t => t.materials.surface));
+const isSurf = id => SURFACES.has(id);
+const soilMat = (t, soil) => typeof t.materials.soil === 'string' ? t.materials.soil : t.materials.soil[soil] || Object.values(t.materials.soil)[0];
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const TEMP = { 'soft-daylight': [255, 246, 225], 'warm-daylight': [255, 232, 190], 'cool-glow': [200, 225, 255] };
+// light for the frame being drawn, read from the theme: direction (1 = from the left), colours, strength
+const LIT = { dir: 1, temp: TEMP['soft-daylight'], hi: [255, 255, 255], tint: [220, 233, 223], glow: [183, 214, 149], k: 1 };
+function setLight(t) { LIT.dir = t.lighting.direction === 'upper-right' ? -1 : 1; LIT.temp = TEMP[t.lighting.temperature] || TEMP['soft-daylight']; LIT.hi = hexRgb(t.palette.highlight); LIT.tint = hexRgb(t.palette.glassTint); LIT.glow = hexRgb(t.palette.glow); LIT.k = t.lighting.intensity / .75; }
+const rgbA = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+
+// pictures: one shared set, plus each theme's plants and decorations; anything that fails to load is drawn in code
+const COMMON_IMG = { moss_silk: 'img/moss_silk.webp', asparagus: 'img/asparagus.webp', fittonia: 'img/fittonia.webp', daisy: 'img/daisy.webp', snail: 'img/snail.webp', frog: 'img/frog.webp', mush_cap: 'img/mush_cap.webp', stones: 'img/stones.webp' };
+function imgPath(id) {
+  const a = theme().assets; if (a.plants && a.plants[id]) return a.plants[id]; if (a.decorations && a.decorations[id]) return a.decorations[id];
+  if (COMMON_IMG[id]) return COMMON_IMG[id];
+  for (const t of THEMES) { const p = (t.assets.plants || {})[id] || (t.assets.decorations || {})[id]; if (p) return p; }
+  return null;
+}
 // on-jar size of each picture (canvas units, before growth); pictures stand on their bottom edge
-const IMG_SIZE = { moss_silk: { w: 78 }, asparagus: { h: 170 }, fittonia: { w: 74 }, daisy: { h: 92 }, snail: { w: 72 }, frog: { w: 54 }, mush_cap: { w: 58 }, stones: { w: 62 } };
+const IMG_SIZE = { moss_silk: { w: 78 }, asparagus: { h: 170 }, fittonia: { w: 74 }, daisy: { h: 92 }, snail: { w: 72 }, frog: { w: 54 }, mush_cap: { w: 58 }, stones: { w: 62 },
+  fern: { h: 96 }, violet: { h: 64 }, clover: { w: 64 }, planet: { w: 64 }, crystal: { h: 64 }, starPlant: { h: 96 } };
 const IMGS = {};
-IMG_AVAIL.forEach(id => { const im = new Image(); im.onload = () => { try { drawThumbs(); if (!$('#card').hidden && cardId === id) drawIcon($('#cardCv'), id, true); } catch (e) { } }; im.src = 'img/' + id + '.webp'; IMGS[id] = im; });
-const imgOK = id => { const im = IMGS[id]; return im && im.complete && im.naturalWidth > 0; };
+new Set([...Object.values(COMMON_IMG), ...THEMES.flatMap(t => [...Object.values(t.assets.plants || {}), ...Object.values(t.assets.decorations || {})])]).forEach(src => {
+  const im = new Image(); im.onload = () => { try { drawThumbs(); if (!$('#card').hidden && cardId) drawIcon($('#cardCv'), cardId, true); } catch (e) { } }; im.src = src; IMGS[src] = im;
+});
+const imgOK = id => { const im = IMGS[imgPath(id)]; return !!(im && im.complete && im.naturalWidth > 0); };
 function drawImg(c, id, x, y, k = 1) {   // bottom-center anchored
-  const im = IMGS[id], z = IMG_SIZE[id], ar = im.naturalWidth / im.naturalHeight;
+  const im = IMGS[imgPath(id)], z = IMG_SIZE[id] || { h: 80 }, ar = im.naturalWidth / im.naturalHeight;
   const w = (z.w || z.h * ar) * k, h = w / ar; c.drawImage(im, x - w / 2, y - h, w, h); return h;
 }
 
@@ -242,6 +303,8 @@ const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['
 const DEX = [
   { id: 'moss_silk', cat: 'plant', r: 1, ko: '비단이끼', en: 'Velvet moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '낮고 촘촘하게 깔려 병 속 물기를 오래 붙잡아 둬요. 직사광선보다 밝은 그늘을 좋아해요.', ne: 'A low, dense carpet that holds moisture. Prefers bright shade to direct sun.' },
   { id: 'moss_pine', cat: 'plant', r: 1, ko: '솔이끼', en: 'Haircap moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '작은 소나무 숲처럼 뾰족뾰족 서 있어요. 빛을 좋아해서 밝은 자리에서 잘 자라요.', ne: 'Stands up like a tiny pine forest. Loves light.' },
+  { id: 'meadowGround', cat: 'plant', r: 1, ko: '들풀 잔디', en: 'Meadow turf', hk: '꽃밭 병을 만들 때 고를 수 있어요.', he: 'Pick it when you build the flower jar.', nk: '키 작은 풀 사이로 아주 작은 꽃이 숨어 있어요. 햇빛을 좋아해요.', ne: 'Tiny flowers hide in the short grass. Loves sun.' },
+  { id: 'clover', cat: 'plant', r: 1, ko: '토끼풀', en: 'Clover', hk: '꽃밭 병에 처음부터 자라요. 가게에도 있어요.', he: 'Grows in the flower jar from the start. Also at the shop.', nk: '세 잎이 모여 나요. 아주 드물게 네 잎이 섞여 있대요.', ne: 'Leaves come in threes. Very rarely, a fourth.' },
   { id: 'fern', cat: 'plant', r: 1, ko: '고사리', en: 'Fern', hk: '흙 속에 포자가 숨어 있을지도 몰라요.', he: 'Spores may be hiding in the soil.', nk: '돌돌 말린 새순이 며칠에 걸쳐 천천히 펼쳐져요. 그늘과 습기를 좋아해요.', ne: 'Its curled fiddlehead unrolls over a few days. Likes shade and moisture.' },
   { id: 'fittonia', cat: 'plant', r: 2, ko: '피토니아', en: 'Fittonia', hk: '식물 가게에서 모종을 팔아요.', he: 'The plant shop sells seedlings.', nk: '잎맥이 그물처럼 하얗게 빛나요. 목이 마르면 축 늘어졌다가 물기를 찾으면 금방 일어나요.', ne: 'Its veins glow like a white net. Droops when thirsty, perks up fast.' },
   { id: 'sorrel', cat: 'plant', r: 2, ko: '괭이밥', en: 'Wood sorrel', hk: '흙 속에 숨어 있던 씨앗. 하룻밤 지나고 다시 열어 보면…', he: 'A seed hidden in the soil. Come back after a night…', nk: '하트 잎 세 장이 모여 있어요. 밤이 되면 잎을 접고 잠들어요.', ne: 'Three heart-shaped leaves. It folds them up to sleep at night.' },
@@ -274,11 +337,13 @@ const PLANT = {
   moss_silk: { light: [35, 75], rate: .010 }, moss_pine: { light: [60, 100], rate: .010 },
   fern: { light: [30, 72], rate: .008 }, fittonia: { light: [30, 68], rate: .009 },
   sorrel: { light: [50, 95], rate: .012 }, asparagus: { light: [30, 80], rate: .008 }, daisy: { light: [60, 100], rate: .010 }, violet: { light: [40, 85], rate: .008 },
+  meadowGround: { light: [55, 100], rate: .010 }, clover: { light: [50, 100], rate: .011 },
 };
+const PLANT_DEF = { light: [40, 90], rate: .009 };   // for plants a future theme adds without rules of their own
 const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
   { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
-  { id: 'asparagus', kind: 'plant', price: 25, max: 1 }, { id: 'daisy', kind: 'plant', price: 25, max: 2 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
+  { id: 'asparagus', kind: 'plant', price: 25, max: 1 }, { id: 'daisy', kind: 'plant', price: 25, max: 2 }, { id: 'clover', kind: 'plant', price: 20, max: 2 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
   { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
 ];
 const DESIGN = [
@@ -292,17 +357,43 @@ const DESIGN = [
     { v: 'moss_silk', ko: '비단이끼', en: 'Velvet moss', dk: '낮고 폭신하게 깔려 촉촉함을 지켜요. 밝은 그늘을 좋아해요.', de: 'Soft, low carpet. Likes bright shade.' },
     { v: 'moss_pine', ko: '솔이끼', en: 'Haircap moss', dk: '작은 소나무 숲 같아요. 햇빛을 좋아해요.', de: 'Like a tiny pine forest. Loves sun.' }] },
 ];
+function designSteps() {   // drainage and soil are rules; the top layer's choices come from the theme
+  const surf = theme().materials.surface, moss = surf.every(v => v.startsWith('moss'));
+  const txt = Object.fromEntries(DESIGN[2].opts.map(o => [o.v, o]));
+  txt.meadowGround = { dk: '들풀 사이로 작은 꽃이 피어요. 햇빛을 좋아해요.', de: 'Short grass with tiny flowers. Loves sun.' };
+  return [DESIGN[0], DESIGN[1], { key: 'moss', ko: moss ? '이끼 깔기' : '바닥 덮기', en: moss ? 'Moss' : 'Ground cover',
+    opts: surf.map(v => ({ v, ko: DEXI[v] ? DEXI[v].ko : v, en: DEXI[v] ? DEXI[v].en : v, dk: (txt[v] || {}).dk || '', de: (txt[v] || {}).de || '' })) }];
+}
 const CURTAIN = [{ ko: '활짝', en: 'Open', L: 95 }, { ko: '레이스', en: 'Lace', L: 70 }, { ko: '닫힘', en: 'Closed', L: 38 }];
 
 // ================= state =================
 function newState() {
   return { v: 1, phase: 'design', design: {}, step: 0, created: Date.now(), lastReal: Date.now(), jh: 0, coins: 0, curtain: 1, vent: 0, vents: 0,
     H: 70, M: 0, N: 60, litter: 0, fog: new Array(FW * FH).fill(0), plants: [], sp: [], mush: [], deco: [], mold: [], dex: {}, log: [], br: {}, flags: {},
-    intro: { pause: null }, wipe: { day: '', n: 0 }, checkDay: '' };
+    intro: { pause: null }, wipe: { day: '', n: 0 }, checkDay: '', themeId: 'mossForest', jars: {} };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { S = null; }
 if (!S || S.v !== 1) S = newState();
+if (!S.themeId) S.themeId = 'mossForest';   // saves from before themes hold the moss jar
+if (!S.jars) S.jars = {};
+// S holds the jar on screen; the other jars wait in S.jars[themeId] with these fields (coins, guide and flags are shared)
+const JAR_KEYS = ['phase', 'design', 'step', 'created', 'lastReal', 'jh', 'curtain', 'vent', 'vents', 'H', 'M', 'N', 'litter', 'fog', 'plants', 'sp', 'mush', 'deco', 'mold', 'log', 'br', 'intro', 'liveAt', 'day2At', 'hist'];
+const pickJar = () => Object.fromEntries(JAR_KEYS.map(k => [k, S[k]]));
+function freshJar() { const n = newState(); return Object.fromEntries(JAR_KEYS.map(k => [k, n[k]])); }
+function withJar(id, fn) {   // run fn with another jar swapped in (for its shelf picture)
+  if (id === S.themeId) return fn();
+  const saved = pickJar(), tid = S.themeId; Object.assign(S, S.jars[id] || freshJar()); S.themeId = id;
+  try { return fn(); } finally { Object.assign(S, saved); S.themeId = tid; }
+}
+function switchJar(id) {
+  if (id === S.themeId || !JAR_THEMES[id]) return;
+  S.jars[S.themeId] = pickJar();
+  const next = S.jars[id] || freshJar(); delete S.jars[id];
+  Object.assign(S, next); S.themeId = id;
+  fx.fill = {}; fx.lidT = 0; fx.parts = []; view.px = view.py = 0; guide(null);
+  catchUp(); renderAll(); save();
+}
 let saveT = 0;
 function save(now) { if (now && now - saveT < 1500) return; saveT = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { } }
 const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -335,12 +426,12 @@ function lightAt(ts) {
 function addFog(a) { for (let i = 0; i < S.fog.length; i++) S.fog[i] = clamp(S.fog[i] + a * rnd(.5, 1.5), 0, 1); }
 function fit(v, [a, b], soft) { return v >= a && v <= b ? 1 : Math.max(.1, 1 - (v < a ? a - v : v - b) / soft); }
 function freeX() {
-  const used = S.plants.filter(p => !p.id.startsWith('moss')).map(p => p.x).concat(S.mush.map(m => m.x), (S.deco || []).map(d => d.x));
+  const used = S.plants.filter(p => !isSurf(p.id)).map(p => p.x).concat(S.mush.map(m => m.x), (S.deco || []).map(d => d.x));
   const slots = [100, 140, 180, 220, 260, 300].filter(x => used.every(u => Math.abs(u - x) > 30));
   return slots.length ? slots[(Math.random() * slots.length) | 0] : rnd(100, 300);
 }
-function addPlant(id, g) { const p = { id, x: id.startsWith('moss') ? 0 : freeX(), g: g || .15, hp: 1 }; S.plants.push(p); layoutMoss(); return p; }
-function layoutMoss() { const m = S.plants.filter(p => p.id.startsWith('moss')); m.forEach((p, i) => p.x = i); }
+function addPlant(id, g) { const p = { id, x: isSurf(id) ? 0 : freeX(), g: g || .15, hp: 1 }; S.plants.push(p); layoutMoss(); return p; }
+function layoutMoss() { const m = S.plants.filter(p => isSurf(p.id)); m.forEach((p, i) => p.x = i); }
 function addSpirit(k, o = {}) { const s = { k, baby: !!o.baby, v: o.v || '', gen: o.gen || 1, age: 0, x: o.x != null ? o.x : rnd(96, 304) }; S.sp.push(s); return s; }
 function syncMold() {
   const want = Math.min(10, Math.floor(S.M / 8));
@@ -369,13 +460,13 @@ function tick(ts) {
   S.M = clamp(S.M + dM, 0, 100);
   syncMold();
   // leaves and nutrients
-  S.plants.forEach(p => { S.litter += (p.id.startsWith('moss') ? .0012 : .003) * p.g; });
+  S.plants.forEach(p => { S.litter += (isSurf(p.id) ? .0012 : .003) * p.g; });
   const eat = Math.min(S.litter, count('pebble', false) * .015 + count('pebble', true) * .006);
   S.litter -= eat;
   S.N += count('root', false) * .04 + count('root', true) * .015 + eat * 4 + (S.design.soil === 'potting' ? .01 : 0);
   // plants
   S.plants.forEach(p => {
-    const d = PLANT[p.id]; const lf = fit(L, d.light, 40), hf = fit(S.H, [58, 96], 25), nf = S.N > 10 ? 1 : .4;
+    const d = PLANT[p.id] || PLANT_DEF; const lf = fit(L, d.light, 40), hf = fit(S.H, [58, 96], 25), nf = S.N > 10 ? 1 : .4;
     const rate = d.rate * (L > 10 ? lf : 0) * hf * nf * (S.design.soil === 'potting' ? 1.2 : 1);
     p.g = Math.min(1, p.g + rate * (1 - p.g * .5));
     S.N -= rate * 6;
@@ -430,7 +521,7 @@ function nm2(s, lang) { const id = s.v ? { pink: 'dew_pink', acorn: 'pebble_acor
 // ================= first visit: fast time =================
 function introBeat(h) {
   switch (h) {
-    case 6: S.plants.forEach(p => { if (p.id.startsWith('moss')) p.g = .5; }); discover(S.design.moss); guide(TR('이끼가 자리를 잡고 숨을 쉬기 시작했어요.', 'The moss has settled in and started to breathe.')); break;
+    case 6: S.plants.forEach(p => { if (isSurf(p.id)) p.g = .5; }); discover(S.design.moss); guide(TR('이끼가 자리를 잡고 숨을 쉬기 시작했어요.', 'The moss has settled in and started to breathe.')); break;
     case 14: S.fog = S.fog.map(() => rnd(.75, 1)); S.intro.pause = 'wipe'; guide(TR('유리에 김이 서렸어요! 손가락으로 유리를 문질러 닦아 보세요.', 'The glass fogged up! Rub it with your finger to wipe it.')); break;
     case 26: S.M = 12; syncMold(); guide(TR('어? 흙 위에 하얀 곰팡이가 피었어요.', 'Oh? White mold appeared on the soil.')); break;
     case 31: addSpirit('dew', { x: S.mold[0] ? S.mold[0].x : 200 }); discover('dew'); guide(TR('이슬 솜뭉치가 곰팡이를 먹으러 왔어요! 정령을 눌러 보세요.', 'A dew puff came to eat the mold! Tap a sprite.')); break;
@@ -469,7 +560,7 @@ function checkMilestones() {
   }
   if (!S.flags.jar2 && now >= S.liveAt + 44 * 3600e3) {
     S.flags.jar2 = 1; log('새 병이 열렸어요: 화사한 꽃밭', 'A new jar unlocked: Flower Meadow');
-    toastSheet(TR('새 병이 열렸어요!', 'A new jar unlocked!'), TR('화사한 꽃밭 병을 선반에 올려 두었어요. 다음 업데이트에서 직접 꾸밀 수 있어요.', 'The Flower Meadow jar is on your shelf. You can design it in the next update.'));
+    toastSheet(TR('새 병이 열렸어요!', 'A new jar unlocked!'), TR('화사한 꽃밭 병을 선반에 올려 두었어요. 선반에서 눌러 직접 꾸며 보세요.', 'The Flower Meadow jar is on your shelf. Tap it to build it.'));
   }
   const dk = dayKey(now);
   if (S.checkDay !== dk) { S.checkDay = dk; S.coins += 3; log('오늘도 들러 줘서 고마워요. 코인 3개', 'Thanks for visiting today. +3 coins'); }
@@ -651,7 +742,7 @@ function drawMoldSpot(c, x, y, r) {
   for (let i = 0; i < 6; i++) { const a = i * 1.05; ell(c, x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .3, r * .55, r * .4); c.fill(); }
   c.strokeStyle = 'rgba(230,230,225,.9)'; c.lineWidth = .7; for (let i = 0; i < 8; i++) { const a = i * .785; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * .8); c.stroke(); }
 }
-const PLANT_DRAW = { fern: drawFern, fittonia: drawFittonia, sorrel: drawSorrel, violet: drawViolet };
+const PLANT_DRAW = { fern: drawFern, fittonia: drawFittonia, sorrel: drawSorrel, violet: drawViolet, clover: drawSorrel };
 
 // ================= scene =================
 const cv = $('#cv'), ctx = cv.getContext('2d');
@@ -692,9 +783,9 @@ const LIGHT = {   // window light colour and strength, and the out-of-focus gard
 };
 const lightMode = h => h >= 21 || h < 5 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : h < 19 ? 'dusk' : 'eve';
 const TEX = {};
-// Photo textures from Gemini go in img/tex_<name>.webp and replace the drawn tiles below once they load.
-const TEX_AVAIL = [];
-const TEXI = {}; TEX_AVAIL.forEach(id => { const im = new Image(); im.src = 'img/tex_' + id + '.webp'; TEXI[id] = im; });
+// Photo textures (paths in each theme's assets.textures) replace the drawn tiles below once they load.
+const TEXI = {}; new Set(THEMES.flatMap(t => Object.values(t.assets.textures || {}))).forEach(src => { const im = new Image(); im.src = src; TEXI[src] = im; });
+const MAT_ALIAS = { moonGravel: 'gravel', lunarSoil: 'soilP', cosmicGround: 'moss_pine' };   // drawn stand-ins for materials with no tile of their own
 const wrap = (S0, x, y, f) => { for (const dx of [-S0, 0, S0]) for (const dy of [-S0, 0, S0]) f(x + dx, y + dy); };
 function tile(key, S0, seed, fn, g = 16, tk = TK) { if (TEX[key]) return TEX[key]; const [v, c] = mkCv(S0, S0, tk); fn(c, S0, mulberry32(seed)); grain(c, g, seed + 1); return TEX[key] = v; }
 const MAT = {   // seamless tiles, seen from above; each is about this many logical px across
@@ -713,6 +804,11 @@ const MAT = {   // seamless tiles, seen from above; each is about this many logi
   soilF: () => soilTile(true), soilP: () => soilTile(false),
   moss_silk: () => mossTile('moss_silk', [46, 72, 30], [[120, 160, 70], [90, 130, 50], [150, 180, 90]], 0),
   moss_pine: () => mossTile('moss_pine', [50, 66, 28], [[140, 160, 60], [110, 140, 50], [170, 180, 80]], 1),
+  meadowGround: () => tile('meadowGround', 128, 37, (c, S0, R) => {   // short grass with a few tiny flowers
+    c.fillStyle = '#3f5424'; c.fillRect(0, 0, S0, S0);
+    for (let i = 0; i < 2600; i++) { const g = 100 + R() * 80 | 0, a = R() * 6.28, l = 1.5 + R() * 3, col = `rgba(${g * .55 | 0},${g},${g * .3 | 0},${.5 + R() * .4})`; wrap(S0, R() * S0, R() * S0, (x, y) => { c.strokeStyle = col; c.lineWidth = .5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l * .4, y - l); c.stroke(); }); }
+    for (let i = 0; i < 60; i++) { const col = R() < .6 ? 'rgba(245,242,230,.9)' : 'rgba(240,210,90,.9)'; wrap(S0, R() * S0, R() * S0, (x, y) => { c.fillStyle = col; ell(c, x, y, .9, .8); c.fill(); }); }
+  }, 14, 4),
 };
 function soilTile(forest) {
   return tile(forest ? 'soilF' : 'soilP', 96, forest ? 13 : 17, (c, S0, R) => {
@@ -737,23 +833,24 @@ function mossTile(key, base, cols, pine) {
 }
 const PATS = new Map();
 function pat(c, key, ky = 1, scale = 1, rot = 0) {   // a repeating fill for a material, squashed by ky when seen from above
-  const id = key + ky + scale + rot; let p = PATS.get(id);
-  const im = TEXI[key], photo = im && im.complete && im.naturalWidth > 0;
-  if (p && p.photo === photo) return p.p;
-  const src = photo ? im : MAT[key](), k = photo ? 150 / im.naturalWidth : 1 / (src._tk || TK);
+  const path = (theme().assets.textures || {})[key], im = path && TEXI[path], photo = !!(im && im.complete && im.naturalWidth > 0);
+  const id = key + ky + scale + rot + (photo ? path : ''); const p = PATS.get(id); if (p) return p;
+  const src = photo ? im : (MAT[key] || MAT[MAT_ALIAS[key]] || MAT.soilP)(), k = photo ? 150 / im.naturalWidth : 1 / (src._tk || TK);
   const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(1, ky).rotate(rot).scale(k * scale));
-  PATS.set(id, { p: pp, photo }); return pp;
+  PATS.set(id, pp); return pp;
 }
 function roomTex(mode, cur) {   // the wall far behind and the wooden table the jar stands on, seen from above
-  const key = 'room' + mode + cur; if (TEX[key]) return TEX[key];
-  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 58;
-  const rgba = (a, al) => `rgba(${a.join(',')},${al})`;
-  // wall band with the window, thrown well out of focus
+  const th = theme(), key = 'room' + th.id + mode + cur; if (TEX[key]) return TEX[key];
+  setLight(th);
+  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * LIT.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 58, dir = LIT.dir;
+  const glow = L.glow.map((x, i) => x * .75 + LIT.glow[i] * .25 | 0), rgba = (a, al) => `rgba(${a.join(',')},${al})`;
+  // wall band with the window, thrown well out of focus (mirrored when the light comes from the right)
   const [wv, wc] = mkCv(CW, HZ + 40);
-  wc.fillStyle = '#171a16'; wc.fillRect(0, 0, CW, HZ + 40);
-  wc.fillStyle = rgba(L.glow, .25 + .7 * k); wc.fillRect(10, -10, 220, HZ + 10);
+  wc.fillStyle = th.palette.background; wc.fillRect(0, 0, CW, HZ + 40);
+  if (dir < 0) { wc.translate(CW, 0); wc.scale(-1, 1); }
+  wc.fillStyle = rgba(glow, .25 + .7 * k); wc.fillRect(10, -10, 220, HZ + 10);
   if (cur < 2) for (let i = 0; i < 40; i++) { wc.fillStyle = `rgba(${L.out[i % 4]},${.5 + R() * .4})`; ell(wc, 10 + R() * 220, R() * HZ, 8 + R() * 22, 6 + R() * 14); wc.fill(); }
-  wc.fillStyle = '#1a1c18'; wc.fillRect(116, -10, 10, HZ + 10);
+  wc.fillStyle = th.palette.background; wc.fillRect(116, -10, 10, HZ + 10);
   if (cur === 1) { wc.fillStyle = 'rgba(236,232,222,.55)'; wc.fillRect(0, -10, 240, HZ + 10); }
   if (cur === 2) for (let x = 0; x < 250; x += 14) { wc.fillStyle = x % 28 ? '#4a4237' : '#3b342b'; wc.fillRect(x, -10, 14, HZ + 10); }
   blur(wc, 18); c.drawImage(wv, 0, 0, CW, HZ + 40);
@@ -766,7 +863,7 @@ function roomTex(mode, cur) {   // the wall far behind and the wooden table the 
   }
   for (const s of [.16, .38, .64, .93]) { c.fillStyle = 'rgba(8,4,1,.55)'; c.fillRect(0, py(s), CW, .6 + s * 1.4); c.fillStyle = 'rgba(255,220,170,.06)'; c.fillRect(0, py(s) + 1 + s * 1.4, CW, .8); }
   // pool of window light on the table
-  g = c.createRadialGradient(60, 120, 10, 80, 150, 300); g.addColorStop(0, rgba(L.glow, .3 * k)); g.addColorStop(1, rgba(L.glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  const lx = dir > 0 ? 60 : CW - 60; g = c.createRadialGradient(lx, 120, 10, lx + 20 * dir, 150, 300); g.addColorStop(0, rgba(glow, .3 * k)); g.addColorStop(1, rgba(glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
   // depth of field: a blurred copy that fades out toward the viewer
   const [bv, bc] = mkCv(CW, CH); bc.setTransform(1, 0, 0, 1, 0, 0); bc.drawImage(v, 0, 0); blur(bc, 7);
   g = bc.createLinearGradient(0, 0, 0, CH * TK); g.addColorStop(0, '#000'); g.addColorStop((HZ + 30) / CH, '#000'); g.addColorStop(.62, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -845,7 +942,7 @@ function layerSolid(c, h0, h1, key) {   // a poured layer: its side through the 
   let g = c.createLinearGradient(CX - RMAX, 0, CX + RMAX, 0); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(.3, 'rgba(0,0,0,.15)'); g.addColorStop(.62, 'rgba(0,0,0,.22)'); g.addColorStop(1, 'rgba(0,0,0,.66)'); c.fillStyle = g; c.fill(p);
   const r = jarR(h1), y = hY(h1);
   ell(c, CX, y, r, r * KY); c.fillStyle = pat(c, key, KY, .55); c.fill();
-  g = c.createRadialGradient(CX - r * .4, y - r * KY * .5, 10, CX, y, r * 1.1); g.addColorStop(0, 'rgba(255,240,215,.08)'); g.addColorStop(.6, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = g; c.fill();
+  g = c.createRadialGradient(CX - r * .4 * LIT.dir, y - r * KY * .5, 10, CX, y, r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .08)); g.addColorStop(.6, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = g; c.fill();
 }
 // pouring: grains stream in through the neck and land across the rising surface
 const POUR = {
@@ -856,7 +953,7 @@ const POUR = {
 };
 const ease = f => 1 - (1 - f) ** 2;
 function pour(key, hs, now) {
-  const P = POUR[key], r = jarR(hs) * .92, ny = hY(HJ);
+  const P = POUR[key] || POUR[MAT_ALIAS[key]] || POUR.soilP, r = jarR(hs) * .92, ny = hY(HJ);
   for (let i = 0; i < P.n; i++) {
     const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * r, x1 = CX + Math.cos(a) * d, y1 = hY(hs) + Math.sin(a) * d * KY, x0 = CX + rnd(-.45, .45) * RMAX * NECK, y0 = ny - 40 - rnd(0, 30);
     fx.parts.push({ x0, y0, x1, y1, t0: now, T: 260 + (y1 - y0) * 1.4, r: rnd(...P.r), col: P.cols[(Math.random() * P.cols.length) | 0] });
@@ -876,7 +973,7 @@ function hlRing(c, key, x, y, r, now) {
   c.save(); c.strokeStyle = 'rgba(226,169,59,.95)'; c.lineWidth = 2.5; c.setLineDash([5, 4]); c.lineDashOffset = -now / 60; ell(c, x, y, r, r * .8); c.stroke(); c.restore();
 }
 function streak(c, pts, w, a) {   // soft reflection of the window running down the curved glass
-  const g = c.createLinearGradient(0, pts[0][1], 0, pts[pts.length - 1][1]); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.3, `rgba(255,255,255,${a})`); g.addColorStop(.7, `rgba(255,255,255,${a * .7})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  const g = c.createLinearGradient(0, pts[0][1], 0, pts[pts.length - 1][1]); g.addColorStop(0, rgbA(LIT.hi, 0)); g.addColorStop(.3, rgbA(LIT.hi, a)); g.addColorStop(.7, rgbA(LIT.hi, a * .7)); g.addColorStop(1, rgbA(LIT.hi, 0));
   c.strokeStyle = g; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
 }
 const sideLine = (f, h0, h1, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const h = h0 + (h1 - h0) * i / n; return [CX + f * jarR(h), hY(h)]; });
@@ -897,49 +994,52 @@ const toScreen = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return 
 function fogBox() { return (fx.camk || 0) > .5 ? { x0: 0, x1: CW, y0: 0, y1: CH, s: true } : FB; }
 function drawGlass(c, lk, front) {
   const rn = jarR(HJ), ry = hY(HJ);
-  c.lineWidth = 3; c.strokeStyle = 'rgba(170,205,190,.3)'; c.stroke(JAR); c.lineWidth = 1; c.strokeStyle = 'rgba(230,245,238,.5)'; c.stroke(JAR);
+  c.lineWidth = 3; c.strokeStyle = rgbA(LIT.tint.map(x => x * .8 | 0), .3); c.stroke(JAR); c.lineWidth = 1; c.strokeStyle = rgbA(LIT.tint, .5); c.stroke(JAR);
   c.strokeStyle = 'rgba(200,225,215,.35)'; c.lineWidth = 3; ell(c, CX, ry, rn, rn * KY); c.stroke();
   front();
   c.lineCap = 'round'; c.strokeStyle = 'rgba(235,248,242,.7)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(CX, ry, rn, rn * KY, 0, .1, Math.PI - .1); c.stroke();
   c.strokeStyle = 'rgba(200,225,215,.25)'; c.lineWidth = 1; ell(c, CX, ry, rn - 4, (rn - 4) * KY); c.stroke();
   const hl = .2 + .55 * lk;
-  streak(c, sideLine(-.82, HJ * .12, HJ * .8), 6, hl);
-  streak(c, sideLine(-.62, HJ * .2, HJ * .7), 1.8, hl * .5);
-  streak(c, sideLine(.86, HJ * .15, HJ * .72), 3, hl * .3);
-  c.strokeStyle = `rgba(255,255,255,${hl * .55})`; c.lineWidth = 4; c.beginPath(); c.ellipse(CX, hY(HJ * .55), jarR(HJ * .55) * .92, jarR(HJ * .55) * KY * .92, 0, Math.PI * 1.12, Math.PI * 1.42); c.stroke();
+  const dr = LIT.dir;
+  streak(c, sideLine(-.82 * dr, HJ * .12, HJ * .8), 6, hl);
+  streak(c, sideLine(-.62 * dr, HJ * .2, HJ * .7), 1.8, hl * .5);
+  streak(c, sideLine(.86 * dr, HJ * .15, HJ * .72), 3, hl * .3);
+  const a0 = dr > 0 ? 1.12 : 1.58, a1 = dr > 0 ? 1.42 : 1.88;   // the window caught on the shoulder
+  c.strokeStyle = rgbA(LIT.hi, hl * .55); c.lineWidth = 4; c.beginPath(); c.ellipse(CX, hY(HJ * .55), jarR(HJ * .55) * .92, jarR(HJ * .55) * KY * .92, 0, Math.PI * a0, Math.PI * a1); c.stroke();
   c.strokeStyle = 'rgba(200,232,216,.22)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(CX, hY(0), jarR(0) - 3, (jarR(0) - 3) * KY, 0, .15, Math.PI - .15); c.stroke();
 }
 function contactShadow(c) { c.save(); c.translate(CX, BY + 1); c.scale(1, KY); const r0 = jarR(0), g = c.createRadialGradient(0, 0, r0 * .8, 0, 0, r0 * 1.12); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-r0 * 1.2, -r0 * 1.2, r0 * 2.4, r0 * 2.4); c.restore(); }
 // o.thumb: a still picture of the whole jar for the shelf (no background, nothing moves); o.empty: glass only
 function drawScene(now, c = ctx, o = {}) {
   const t = now / 1000, hr = new Date().getHours(), night = hr >= 21 || hr < 5, th = !!o.thumb, px = o.px || DPR;
-  const mode = lightMode(hr), lk = LIGHT[mode].k * (S.curtain === 2 ? .22 : S.curtain === 1 ? .72 : 1);
+  const thm = theme(); setLight(thm);
+  const mode = lightMode(hr), lk = LIGHT[mode].k * LIT.k * (S.curtain === 2 ? .22 : S.curtain === 1 ? .72 : 1), dir = LIT.dir;
   if (o.empty) {
     c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, CW, CH); contactShadow(c);
     c.fillStyle = 'rgba(150,190,170,.08)'; c.fill(JAR); drawGlass(c, .6, () => drawCork(c)); return;
   }
   const fb = layerF('base', now), chr = S.design.base === 'charcoal', fgv = chr ? clamp(fb / .7, 0, 1) : fb, fc = chr ? clamp((fb - .7) / .3, 0, 1) : 0;
   const hg = fb > 0 ? LG.gravel * ease(fgv) : 0, hc = hg + (chr ? LG.char * ease(fc) : 0);
-  const fs = layerF('soil', now), sk = S.design.soil === 'forest' ? 'soilF' : 'soilP', hs = hc + (fs > 0 ? LG.soil * ease(fs) : 0);
+  const fs = layerF('soil', now), sk = soilMat(thm, S.design.soil), hs = hc + (fs > 0 ? LG.soil * ease(fs) : 0);
   const cam = th ? { z: 1, k: 0, tx: 0, ty: 0 } : camera(hs), ck = cam.k;
   if (!th) { fx.cam = cam; fx.camk = ck; }
   c.setTransform(px, 0, 0, px, 0, 0);
   if (th) c.clearRect(0, 0, CW, CH); else c.drawImage(roomTex(mode, S.curtain), 0, 0, CW, CH);
   c.setTransform(px * cam.z, 0, 0, px * cam.z, px * cam.tx, px * cam.ty);
   if (!th) {   // shadow cast toward the viewer, and light focused through the glass
-    c.save(); c.translate(CX + 40, BY + 40); c.rotate(-.25); c.scale(1, .45);
+    c.save(); c.translate(CX + 40 * dir, BY + 40); c.rotate(-.25 * dir); c.scale(1, .45);
     { const g = c.createRadialGradient(0, 0, 0, 0, 0, 175); g.addColorStop(0, `rgba(0,0,0,${.35 + .3 * lk})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-200, -200, 400, 400); }
-    c.translate(50, 30); { const g = c.createRadialGradient(0, 0, 0, 0, 0, 55); g.addColorStop(0, `rgba(205,240,200,${.2 * lk})`); g.addColorStop(1, 'rgba(205,240,200,0)'); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); }
+    c.translate(50 * dir, 30); { const gl = LIT.glow.map(x => x * .5 + 110 | 0), g = c.createRadialGradient(0, 0, 0, 0, 0, 55); g.addColorStop(0, rgbA(gl, .2 * lk)); g.addColorStop(1, rgbA(gl, 0)); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); }
     c.restore();
   }
   contactShadow(c);
   c.save(); c.clip(JAR);
-  c.fillStyle = `rgba(${ck > 0 ? '14,26,20' : '150,190,170'},${.06 + .3 * ck})`; c.fill(JAR);   // from inside, the far glass dims the room behind it
+  c.fillStyle = ck > 0 ? `rgba(14,26,20,${.06 + .3 * ck})` : rgbA(LIT.tint.map(x => x * .75 | 0), .07); c.fill(JAR);   // from inside, the far glass dims the room behind it
   c.strokeStyle = 'rgba(200,225,215,.16)'; c.lineWidth = 1.2; ell(c, CX, hY(0), jarR(0), jarR(0) * KY); c.stroke();
   const hits = th ? [] : (fx.hits = []);
   if (fb > 0) {
-    layerSolid(c, 0, hg, 'gravel'); if (fgv < 1 && !th) pour('gravel', hg, now);
-    if (fc > 0) { layerSolid(c, hg, hc, 'char'); if (fc < 1 && !th) pour('char', hc, now); }
+    layerSolid(c, 0, hg, thm.materials.base); if (fgv < 1 && !th) pour(thm.materials.base, hg, now);
+    if (fc > 0) { layerSolid(c, hg, hc, thm.materials.charcoal); if (fc < 1 && !th) pour(thm.materials.charcoal, hc, now); }
   }
   if (fs > 0) { layerSolid(c, hc, hs, sk); if (fs < 1 && !th) pour(sk, hs, now); }
   const sf = surf();
@@ -954,16 +1054,16 @@ function drawScene(now, c = ctx, o = {}) {
     c.restore();
   }
   // moss carpet spreading out from the middle, then everything standing on it, back to front
-  const fm = layerF('moss', now), mosses = S.plants.filter(p => p.id.startsWith('moss')), mids = mosses.length ? mosses : (S.design.moss ? [{ id: S.design.moss, g: .25, hp: 1 }] : []);
+  const fm = layerF('moss', now), mosses = S.plants.filter(p => isSurf(p.id)), mids = mosses.length ? mosses : (S.design.moss ? [{ id: S.design.moss, g: .25, hp: 1 }] : []);
   const items = [];
   if (fm > 0 && mids.length) {
     const e = ease(fm);
     c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
     mids.forEach((p, i) => {
       c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
-      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = MAT[p.id] ? p.id : 'moss_silk'; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
+      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = p.id; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
     });
-    const g = c.createRadialGradient(CX - sf.r * .4, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, `rgba(255,245,215,${.1 * lk})`); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
+    const g = c.createRadialGradient(CX - sf.r * .4 * dir, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
     c.restore();
     const RR = mulberry32(21);
     for (let j = 0; j < 9; j++) {   // raised cushions
@@ -977,7 +1077,7 @@ function drawScene(now, c = ctx, o = {}) {
   const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) { const [x, y] = onSurf(JX0 + LR() * TW, LR() * 2 - 1, sf); leaf(c, x, y, 7 * IK, 3 * IK, LR() * 3, ['#7d5530', '#8f6c3a', '#6a4a2a'][i % 3]); }
   S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 * k }); });
   const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
-  S.plants.filter(p => !p.id.startsWith('moss')).forEach(p => {
+  S.plants.filter(p => !isSurf(p.id)).forEach(p => {
     const [x, y, k] = onSurf(p.x, zOf(p), sf);
     items.push({ y, f: () => {
       let hh = 40 * k;
@@ -987,6 +1087,10 @@ function drawScene(now, c = ctx, o = {}) {
     } });
   });
   (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8 * k, k); ring(d.id, x, y - 8 * k, 30 * k); hits.push({ name: d.id, x, y: y - 8 * k, r: 24 * k }); } }); });
+  Object.keys(thm.assets.decorations || {}).forEach((id, i) => {   // a theme's own decorations, where their pictures exist
+    if (!imgOK(id)) return; const R2 = mulberry32(51 + i * 7), [x, y, k] = surfXY(R2() * 1.6 - .8, R2() * 1.6 - .8, sf);
+    items.push({ y, f: () => drawImg(c, id, x, y + 6 * k, k) });
+  });
   S.mush.forEach(m => {
     const [x, y, k] = onSurf(m.x, zOf(m), sf);
     items.push({ y, f: () => {
@@ -1020,7 +1124,7 @@ function drawScene(now, c = ctx, o = {}) {
   });
   items.sort((a, b) => a.y - b.y).forEach(it => it.f());
   // window light across the jar, and the curved glass darkening toward its edges
-  { const g = c.createLinearGradient(FB.x0, FB.y0, FB.x1, FB.y1); g.addColorStop(0, `rgba(255,246,225,${.1 * lk})`); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); c.fillStyle = g; c.fill(JAR); }
+  { const g = dir > 0 ? c.createLinearGradient(FB.x0, FB.y0, FB.x1, FB.y1) : c.createLinearGradient(FB.x1, FB.y0, FB.x0, FB.y1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); c.fillStyle = g; c.fill(JAR); }
   if (ck < 1) { c.globalAlpha = 1 - ck; c.lineWidth = 20; c.strokeStyle = 'rgba(6,14,10,.25)'; c.stroke(JAR); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke(JAR); c.globalAlpha = 1; }
   const fbx = th ? FB : fogBox();
   if (!fbx.s) drawFog(c, fbx);
@@ -1074,14 +1178,14 @@ function drawIcon(cvs, id, found = true) {
   c.save();
   if (!d) { /* shopkeeper */ c.translate(32, 36); c.fillStyle = '#7da35d'; ell(c, 0, 18, 16, 12); c.fill(); c.fillStyle = '#f3dcb8'; ell(c, 0, 0, 12, 12); c.fill(); c.fillStyle = '#d78b55'; c.beginPath(); c.ellipse(0, -8, 15, 5, 0, Math.PI, 0); c.fill(); ell(c, 0, -10, 8, 6); c.fill(); face(c, 0, 1, 1); c.restore(); return; }
   if (imgOK(id)) {   // fit the picture inside the round badge
-    const im = IMGS[id], ar = im.naturalWidth / im.naturalHeight, w = ar > 1 ? 50 : 50 * ar, h = w / ar;
+    const im = IMGS[imgPath(id)], ar = im.naturalWidth / im.naturalHeight, w = ar > 1 ? 50 : 50 * ar, h = w / ar;
     c.drawImage(im, 32 - w / 2, 32 - h / 2, w, h);
   } else if (d.cat === 'spirit') {
     const k2 = id.split('_')[0], v = { dew_pink: 'pink', pebble_acorn: 'acorn', root_bud: 'bud' }[id] || '';
     c.translate(32, 36); c.scale(1.35, 1.35); drawSprite(c, k2, { ...base, v, baby: id.endsWith('_baby') });
   } else if (d.cat === 'plant') {
     c.translate(32, 54);
-    if (id.startsWith('moss')) { c.scale(1.2, 1.2); drawMossTuft(c, id, 38, 1, 1, 4); } else { const sc = id === 'fern' ? .55 : 1.1; c.scale(sc, sc); drawSprite(c, id, base); }
+    if (isSurf(id)) { c.scale(1.2, 1.2); drawMossTuft(c, id, 38, 1, 1, 4); } else { const sc = id === 'fern' ? .55 : 1.1; c.scale(sc, sc); drawSprite(c, id, base); }
   } else if (d.cat === 'guest') { c.translate(32, 50); c.scale(1.5, 1.5); drawMush(c, id); }
   else {
     if (id === 'm_fog') { c.fillStyle = '#cfe0e4'; c.fillRect(14, 14, 36, 38); c.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y] of [[20, 22], [30, 30], [42, 20], [24, 42], [40, 44], [34, 18]]) { ell(c, x, y, 2.2, 2.6); c.fill(); } }
@@ -1157,7 +1261,7 @@ function renderHeader() {
   $('#sub').textContent = TR('창가 선반 위 작은 숲', 'A tiny forest on the windowsill');
   $('#clockL').textContent = TR('병 속 시간', 'Jar time');
   $('#clock').textContent = S.phase === 'design' ? '–' : TR(jarDay() + '일째 · ' + (S.jh % 24) + '시', 'Day ' + jarDay() + ' · ' + (S.jh % 24) + 'h');
-  $('#pName').textContent = TR('숲속 이끼 병', 'Mossy Forest Jar');
+  $('#pName').textContent = nm(theme().name); cv.style.background = theme().palette.background;
   $('#pSub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : S.phase === 'intro' ? TR('첫 관찰 · 시간이 빠르게 흘러요', 'First look · time runs fast') : TR(jarDay() + '일째 · 병 속 하루 = 실제 2시간', 'Day ' + jarDay() + ' · 1 jar day = 2 real hours');
   $('#coins').textContent = '🪙 ' + S.coins;
   $('#btnLang').textContent = LANG === 'en' ? '한' : 'EN';
@@ -1179,15 +1283,23 @@ function renderActions() {
     <button class="btn primary${S.intro.pause === 'shop' ? ' hl' : ''}" data-act="shop">🌱 ${TR('가게', 'Shop')}</button>
     <button class="btn" data-act="dex">📖 ${TR('도감', 'Guide')} ${Object.keys(S.dex).length}/${DEX.length}</button>`;
 }
-const JARS = [['숲속 이끼 병', 'Mossy Forest'], ['화사한 꽃밭', 'Flower Meadow'], ['신비한 밤의 숲', 'Night Forest']];
-function renderShelf() {   // every jar on the shelf, seen whole
-  const sub = [S.phase === 'design' ? TR('만드는 중', 'Being built') : TR(jarDay() + '일째 · 식구 ' + S.sp.length, 'Day ' + jarDay() + ' · ' + S.sp.length + ' sprites'), S.flags.jar2 ? TR('다음 업데이트에서', 'Next update') : TR('사흘째에 열려요', 'Opens on day 3'), TR('준비 중', 'Coming later')];
-  $('#shelf').innerHTML = `<div class="shelfrow">${JARS.map((n, i) => `<button class="jar${i ? ' locked' : ' cur'}"${i ? ' disabled' : ''}><canvas width="150" height="180" data-jar="${i}"></canvas><b>${TR(...n)}</b><small>${sub[i]}</small></button>`).join('')}</div>`;
+const jarOpen = t => t.unlock === 'start' || (t.unlock === 'jar2' && !!S.flags.jar2);
+function renderShelf() {   // every jar on the shelf, seen whole; tap an open one to look after it
+  $('#shelf').innerHTML = `<div class="shelfrow">${THEMES.map(t => {
+    const cur = t.id === S.themeId, open = jarOpen(t), j = cur ? S : S.jars[t.id], day = j ? Math.floor(j.jh / 24) + 1 : 0;
+    const sub = j && j.phase !== 'design' ? TR(day + '일째 · 식구 ' + j.sp.length, 'Day ' + day + ' · ' + j.sp.length + ' sprites') : j && cur ? TR('만드는 중', 'Being built')
+      : open ? TR('눌러서 만들기', 'Tap to build') : t.unlock === 'jar2' ? TR('사흘째에 열려요', 'Opens on day 3') : TR('준비 중', 'Coming later');
+    return `<button class="jar${cur ? ' cur' : ''}${open ? '' : ' locked'}" data-jar="${t.id}"${open ? '' : ' disabled'}><canvas width="150" height="180" data-jar="${t.id}"></canvas><b>${esc(nm(t.name))}</b><small>${sub}</small></button>`;
+  }).join('')}</div>`;
   shelfThumbs(true);
 }
+$('#shelf').addEventListener('click', e => { const b = e.target.closest('button.jar'); if (b && !b.disabled) switchJar(b.dataset.jar); });
 function shelfThumbs(force) {
   const now = performance.now(); if (!force && now - (fx.thumbT || 0) < 3000) return; fx.thumbT = now;
-  document.querySelectorAll('#shelf canvas').forEach(el => { try { drawScene(now, el.getContext('2d'), { thumb: true, empty: el.dataset.jar !== '0', px: el.width / CW }); } catch (e) { console.error(e); } });
+  document.querySelectorAll('#shelf canvas').forEach(el => {
+    const id = el.dataset.jar, j = S.jars[id], built = id === S.themeId || (j && j.phase !== 'design');
+    try { withJar(id, () => drawScene(now, el.getContext('2d'), { thumb: true, empty: !built, px: el.width / CW })); } catch (e) { console.error(e); }
+  });
 }
 function renderFeed() {
   const ids = Object.keys(S.dex).sort((a, b) => S.dex[b].ts - S.dex[a].ts).slice(0, 12);
@@ -1232,13 +1344,14 @@ function renderLog() {
 function renderDesign() {
   const el = $('#design'); document.body.classList.toggle('designing', S.phase === 'design');
   if (S.phase !== 'design') { el.hidden = true; return; } el.hidden = false;
-  if (S.step >= DESIGN.length) {
-    el.innerHTML = `<h2>${TR('병이 준비됐어요', 'Your jar is ready')}<small>${DESIGN.map(d => nm(d.opts.find(o => o.v === S.design[d.key]))).join(' · ')}</small></h2>
+  const steps = designSteps();
+  if (S.step >= steps.length) {
+    el.innerHTML = `<h2>${TR('병이 준비됐어요', 'Your jar is ready')}<small>${steps.map(d => nm(d.opts.find(o => o.v === S.design[d.key]))).join(' · ')}</small></h2>
       <p class="muted">${TR('뚜껑을 닫으면 병 속 작은 숲이 깨어나요.', 'Close the lid and the little forest wakes up.')}</p>
       <button class="big" id="closeLid">${TR('뚜껑 닫기', 'Close the lid')}</button><button class="ghost" id="redo">${TR('다시 고르기', 'Start over')}</button>`;
     return;
   }
-  const d = DESIGN[S.step];
+  const d = steps[S.step];
   el.innerHTML = `<h2>${nm(d)}<small>${S.step + 1} / 3</small></h2><div class="opts">${d.opts.map(o => `<button class="opt${S.design[d.key] === o.v ? ' on' : ''}" data-opt="${o.v}"><b>${nm(o)}</b>${LANG === 'en' ? o.de : o.dk}</button>`).join('')}</div>`;
 }
 function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); renderFeed(); renderStages(); renderSpecies(); renderChart(); renderLog(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
@@ -1246,7 +1359,7 @@ function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderAct
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.opt) {
-    const d = DESIGN[S.step]; S.design[d.key] = t.dataset.opt; fx.fill[d.key] = performance.now();
+    const d = designSteps()[S.step]; S.design[d.key] = t.dataset.opt; fx.fill[d.key] = performance.now();
     S.step++; renderAll(); save(); return;
   }
   if (t.id === 'redo') { S.design = {}; S.step = 0; fx.fill = {}; renderAll(); save(); return; }
@@ -1260,6 +1373,19 @@ document.addEventListener('click', e => {
   if (t.dataset.dex) return openDexDetail(t.dataset.dex);
 });
 function closeLid() {
+  const thm = theme();
+  if (!thm.intro) {   // later jars skip the guided first look and run on real time from the start
+    S.jh = 0; S.H = 74; S.N = S.design.soil === 'potting' ? 75 : 55;
+    addPlant(S.design.moss, .35); thm.starter.forEach(id => addPlant(id, .3)); addSpirit('root', { x: 230 });
+    S.phase = 'live'; S.lastReal = S.liveAt = Date.now(); S.day2At = Date.now() + 6 * 3600e3; S.intro.pause = null; S.checkDay = S.checkDay || dayKey(Date.now());
+    fx.lidT = performance.now();
+    log(thm.name.ko + ' 병의 뚜껑을 닫았어요.', 'Closed the ' + thm.name.en + ' jar.');
+    guide(TR('뚜껑을 닫았어요. 이 병은 처음부터 실제 시간과 함께 자라요.', 'Lid closed. This jar grows on real time from the start.'));
+    renderAll(); save();
+    setTimeout(() => { [S.design.moss, ...thm.starter, 'root'].forEach(id => discover(id)); renderAll(); save(); }, 1300);
+    setTimeout(() => guide(null), 6000);
+    return;
+  }
   S.phase = 'intro'; S.jh = 0; S.H = 74; S.N = S.design.soil === 'potting' ? 75 : 55; S.lastReal = Date.now();
   addPlant(S.design.moss, .25);
   fx.lidT = performance.now();
