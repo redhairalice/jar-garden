@@ -229,6 +229,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // ================= jar themes =================
 // Look only (textures, pictures, colours, light, decorations), kept apart from the game rules.
 // Texture keys are material ids (see MAT); paths match the Gemini file names. A missing file falls back to the drawn version.
+const spriteSet = prefix => Array.from({ length: 16 }, (_, i) => `img/${prefix}-${String(i + 1).padStart(2, '0')}.png`);
 const JAR_THEMES = {
   mossForest: {
     id: 'mossForest', name: { ko: '숲속 이끼 병', en: 'Mossy Forest' }, mood: 'natural',
@@ -237,8 +238,8 @@ const JAR_THEMES = {
     // soil: one material per soil choice (or one string for both); surface: the choices for the top layer
     materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['moss_silk', 'moss_pine'] },
     assets: {
-      textures: { gravel: 'img/gravel.webp', char: 'img/charcoal.webp', soilF: 'img/forest-soil.webp', soilP: 'img/potting-mix.webp', moss_silk: 'img/moss-cushion.webp', moss_pine: 'img/moss-fern.webp' },
-      plants: { fern: 'img/fern.webp', fittonia: 'img/fittonia.webp' },
+      textures: { gravel: 'img/gravel.jpg', char: 'img/charcoal.jpg', soilF: 'img/forest-soil.jpg', soilP: 'img/potting-mix.jpg', moss_silk: 'img/moss-cushion.jpg', moss_pine: 'img/moss-fern.jpg' },
+      plants: { moss_silk: spriteSet('moss-silk'), moss_pine: spriteSet('moss-pine'), fern: spriteSet('fern'), fittonia: spriteSet('fittonia') },
     },
     lighting: { temperature: 'soft-daylight', direction: 'upper-left', intensity: .75 },
   },
@@ -279,24 +280,26 @@ function setLight(t) { LIT.dir = t.lighting.direction === 'upper-right' ? -1 : 1
 const rgbA = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
 
 // pictures: one shared set, plus each theme's plants and decorations; anything that fails to load is drawn in code
-const COMMON_IMG = { moss_silk: 'img/moss_silk.webp', asparagus: 'img/asparagus.webp', fittonia: 'img/fittonia.webp', daisy: 'img/daisy.webp', snail: 'img/snail.webp', frog: 'img/frog.webp', mush_cap: 'img/mush_cap.webp', stones: 'img/stones.webp' };
-function imgPath(id) {
-  const a = theme().assets; if (a.plants && a.plants[id]) return a.plants[id]; if (a.decorations && a.decorations[id]) return a.decorations[id];
-  if (COMMON_IMG[id]) return COMMON_IMG[id];
-  for (const t of THEMES) { const p = (t.assets.plants || {})[id] || (t.assets.decorations || {})[id]; if (p) return p; }
-  return null;
+const COMMON_IMG = { moss_silk: spriteSet('moss-silk'), moss_pine: spriteSet('moss-pine'), asparagus: 'img/asparagus.webp', fittonia: spriteSet('fittonia'), daisy: 'img/daisy.webp', snail: 'img/snail.webp', frog: 'img/frog.webp', mush_cap: spriteSet('mushroom'), stones: 'img/stones.webp', driftwood: spriteSet('driftwood'), forest_leaf: spriteSet('forest-leaf') };
+function imgSources(id) {
+  const a = theme().assets; let p = (a.plants || {})[id] || (a.decorations || {})[id] || COMMON_IMG[id];
+  if (!p) for (const t of THEMES) { p = (t.assets.plants || {})[id] || (t.assets.decorations || {})[id]; if (p) break; }
+  return p ? (Array.isArray(p) ? p : [p]) : [];
 }
+function imgPath(id, variant = 0) { const paths = imgSources(id); return paths.length ? paths[Math.abs(Math.floor(variant)) % paths.length] : null; }
+function variantFor(id, seed = 0) { const n = imgSources(id).length; return n ? Math.abs(Math.floor(seed * 37) + id.charCodeAt(0) * 13) % n : 0; }
 // on-jar size of each picture (canvas units, before growth); pictures stand on their bottom edge
 const IMG_SIZE = { moss_silk: { w: 78 }, asparagus: { h: 170 }, fittonia: { w: 74 }, daisy: { h: 92 }, snail: { w: 72 }, frog: { w: 54 }, mush_cap: { w: 58 }, stones: { w: 62 },
-  fern: { h: 96 }, violet: { h: 64 }, clover: { w: 64 }, planet: { w: 64 }, crystal: { h: 64 }, starPlant: { h: 96 } };
+  fern: { h: 96 }, violet: { h: 64 }, clover: { w: 64 }, planet: { w: 64 }, crystal: { h: 64 }, starPlant: { h: 96 }, driftwood: { w: 54 }, forest_leaf: { w: 24 } };
 const IMGS = {};
-new Set([...Object.values(COMMON_IMG), ...THEMES.flatMap(t => [...Object.values(t.assets.plants || {}), ...Object.values(t.assets.decorations || {})])]).forEach(src => {
+new Set([...Object.values(COMMON_IMG).flatMap(v => Array.isArray(v) ? v : [v]), ...spriteSet('gravel-piece'), ...spriteSet('charcoal-piece'), ...THEMES.flatMap(t => [...Object.values(t.assets.plants || {}), ...Object.values(t.assets.decorations || {})].flatMap(v => Array.isArray(v) ? v : [v]))]).forEach(src => {
   const im = new Image(); im.onload = () => { try { drawThumbs(); if (!$('#card').hidden && cardId) drawIcon($('#cardCv'), cardId, true); } catch (e) { } }; im.src = src; IMGS[src] = im;
 });
-const imgOK = id => { const im = IMGS[imgPath(id)]; return !!(im && im.complete && im.naturalWidth > 0); };
-function drawImg(c, id, x, y, k = 1) {   // bottom-center anchored
-  const im = IMGS[imgPath(id)], z = IMG_SIZE[id] || { h: 80 }, ar = im.naturalWidth / im.naturalHeight;
-  const w = (z.w || z.h * ar) * k, h = w / ar; c.drawImage(im, x - w / 2, y - h, w, h); return h;
+const imgOK = (id, variant = 0) => { const path = imgPath(id, variant), im = path && IMGS[path]; return !!(im && im.complete && im.naturalWidth > 0); };
+function drawImg(c, id, x, y, k = 1, variant = 0, rot = 0) {   // bottom-center anchored
+  const im = IMGS[imgPath(id, variant)]; if (!im || !im.naturalWidth) return 0;
+  const z = IMG_SIZE[id] || { h: 80 }, ar = im.naturalWidth / im.naturalHeight, w = (z.w || z.h * ar) * k, h = w / ar;
+  c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.drawImage(im, -w / 2, -h, w, h); c.restore(); return h;
 }
 
 // ================= encyclopedia =================
@@ -327,6 +330,8 @@ const DEX = [
   { id: 'snail', cat: 'guest', r: 2, ko: '흰껍질 달팽이', en: 'White-shell snail', hk: '낙엽이 쌓인 아주 촉촉한 병에 찾아온대요.', he: 'Visits very damp jars with fallen leaves.', nk: '이끼 바위 위에서 천천히 쉬어 가요. 사흘쯤 머물다 떠나요.', ne: 'Rests slowly on a mossy stone, then leaves after about three days.' },
   { id: 'frog', cat: 'guest', r: 3, ko: '꼬마 청개구리', en: 'Little tree frog', hk: '아주아주 습하고 어둑한 날, 아무도 모르게…', he: 'On a very damp, dim day, quietly…', nk: '어디서 왔는지 아무도 몰라요. 하루만 머무는 귀한 손님이에요.', ne: 'Nobody knows where it came from. A rare one-day guest.' },
   { id: 'stones', cat: 'deco', r: 1, ko: '하얀 강자갈과 수정', en: 'White pebbles & crystal', hk: '식물 가게에서 팔아요.', he: 'Sold at the plant shop.', nk: '반들반들한 강자갈 사이에 작은 수정 조각이 숨어 있어요. 병이 한결 환해져요.', ne: 'Smooth river pebbles with a little crystal hidden among them.' },
+  { id: 'driftwood', cat: 'deco', r: 1, ko: '숲 유목 조각', en: 'Forest driftwood', hk: '숲 테마 식물 가게에서 팔아요.', he: 'Sold in the forest jar shop.', nk: '오래 물에 닳아 굴곡진 나무 조각이에요.', ne: 'A weathered wood fragment, worn smooth by water.' },
+  { id: 'forest_leaf', cat: 'deco', r: 1, ko: '마른 숲 낙엽', en: 'Forest leaf litter', hk: '숲 테마 식물 가게에서 팔아요.', he: 'Sold in the forest jar shop.', nk: '작은 마른 잎을 흙 위에 흩뿌려 숲 바닥을 꾸며요.', ne: 'Scatter tiny dry leaves across the forest floor.' },
   { id: 'm_fog', cat: 'moment', r: 1, ko: '첫 결로', en: 'First fog', hk: '유리에 김이 서리면 닦아 보세요.', he: 'Wipe the glass when it fogs up.', nk: '닫힌 병 속 물이 돌고 있다는 증거예요. 아침마다 조금씩 맺혀요.', ne: 'Proof that water is cycling in the closed jar.' },
   { id: 'm_unfurl', cat: 'moment', r: 1, ko: '고사리가 펼쳐진 날', en: 'The fern unfurls', hk: '돌돌 말린 새순을 지켜보세요.', he: 'Watch the curled fiddlehead.', nk: '말려 있던 새순이 활짝 펴진 날.', ne: 'The day the fiddlehead opened.' },
   { id: 'm_morning', cat: 'moment', r: 2, ko: '아침 이슬', en: 'Morning dew', hk: '아침에 병을 열어 보세요.', he: 'Look at the jar in the morning.', nk: '밤새 식은 유리에 이슬이 송송.', ne: 'Dew beads on glass cooled overnight.' },
@@ -345,6 +350,7 @@ const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
   { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
   { id: 'asparagus', kind: 'plant', price: 25, max: 1 }, { id: 'daisy', kind: 'plant', price: 25, max: 2 }, { id: 'clover', kind: 'plant', price: 20, max: 2 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
+  { id: 'driftwood', kind: 'deco', price: 8, max: 3, theme: 'mossForest' }, { id: 'forest_leaf', kind: 'deco', price: 5, max: 4, theme: 'mossForest' },
   { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
 ];
 const DESIGN = [
@@ -837,10 +843,10 @@ function mossTile(key, base, cols, pine) {
   }, 14, 4);
 }
 const PATS = new Map();
-function pat(c, key, ky = 1, scale = 1, rot = 0) {   // a repeating fill for a material, squashed by ky when seen from above
+function pat(c, key, ky = 1, scale = 1, rot = 0) {   // a broad photo patch; one patch spans most of the jar to avoid obvious repeats
   const path = (theme().assets.textures || {})[key], im = path && TEXI[path], photo = !!(im && im.complete && im.naturalWidth > 0);
   const id = key + ky + scale + rot + (photo ? path : ''); const p = PATS.get(id); if (p) return p;
-  const src = photo ? im : (MAT[key] || MAT[MAT_ALIAS[key]] || MAT.soilP)(), k = photo ? 150 / im.naturalWidth : 1 / (src._tk || TK);
+  const src = photo ? im : (MAT[key] || MAT[MAT_ALIAS[key]] || MAT.soilP)(), k = photo ? 700 / im.naturalWidth : 1 / (src._tk || TK);
   const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(1, ky).rotate(rot).scale(k * scale));
   PATS.set(id, pp); return pp;
 }
@@ -951,8 +957,8 @@ function layerSolid(c, h0, h1, key) {   // a poured layer: its side through the 
 }
 // pouring: grains stream in through the neck and land across the rising surface
 const POUR = {
-  gravel: { n: 6, r: [1.6, 3.2], cols: ['#8a847a', '#a39b8d', '#6f6a62', '#b4aa98', '#7e7064'] },
-  char: { n: 6, r: [1.4, 2.6], cols: ['#1d1b1a', '#2a2725', '#151413'] },
+  gravel: { n: 6, r: [1.6, 3.2], size: [9, 15], sprites: spriteSet('gravel-piece'), cols: ['#8a847a', '#a39b8d', '#6f6a62', '#b4aa98', '#7e7064'] },
+  char: { n: 6, r: [1.4, 2.6], size: [8, 14], sprites: spriteSet('charcoal-piece'), cols: ['#1d1b1a', '#2a2725', '#151413'] },
   soilF: { n: 16, r: [.7, 1.6], cols: ['#3e2b1d', '#5a4029', '#2c1f15', '#6b4e33'] },
   soilP: { n: 16, r: [.7, 1.5], cols: ['#2f241b', '#45342a', '#d8d4ca', '#231a13'] },
 };
@@ -961,14 +967,19 @@ function pour(key, hs, now) {
   const P = POUR[key] || POUR[MAT_ALIAS[key]] || POUR.soilP, r = jarR(hs) * .92, ny = hY(HJ);
   for (let i = 0; i < P.n; i++) {
     const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * r, x1 = CX + Math.cos(a) * d, y1 = hY(hs) + Math.sin(a) * d * KY, x0 = CX + rnd(-.45, .45) * RMAX * NECK, y0 = ny - 40 - rnd(0, 30);
-    fx.parts.push({ x0, y0, x1, y1, t0: now, T: 260 + (y1 - y0) * 1.4, r: rnd(...P.r), col: P.cols[(Math.random() * P.cols.length) | 0] });
+    const sprite = P.sprites && P.sprites[(Math.random() * P.sprites.length) | 0];
+    fx.parts.push({ x0, y0, x1, y1, t0: now, T: 260 + (y1 - y0) * 1.4, r: rnd(...P.r), size: P.size ? rnd(...P.size) : 0, rot: rnd(-.8, .8), spin: rnd(-.7, .7), sprite, col: P.cols[(Math.random() * P.cols.length) | 0] });
   }
 }
 function drawParts(c, now) {
   fx.parts = fx.parts.filter(p => now - p.t0 < p.T + 160);
   for (const p of fx.parts) {
     const t = (now - p.t0) / p.T;
-    if (t < 1) { const x = p.x0 + (p.x1 - p.x0) * t, y = p.y0 + (p.y1 - p.y0) * t * t; c.fillStyle = p.col; ell(c, x, y, p.r, p.r * .85); c.fill(); }
+    if (t < 1) {
+      const x = p.x0 + (p.x1 - p.x0) * t, y = p.y0 + (p.y1 - p.y0) * t * t, im = p.sprite && IMGS[p.sprite];
+      if (im && im.complete && im.naturalWidth) { const s = p.size / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; c.save(); c.translate(x, y); c.rotate(p.rot + p.spin * t); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); }
+      else { c.fillStyle = p.col; ell(c, x, y, p.r, p.r * .85); c.fill(); }
+    }
     else { const k = (t - 1) * p.T / 160; c.fillStyle = `rgba(200,190,170,${.25 * (1 - k)})`; ell(c, p.x1, p.y1, p.r * (1 + k * 3), p.r * (1 + k * 3) * KY); c.fill(); }   // a puff as it lands
   }
 }
@@ -1073,9 +1084,10 @@ function drawScene(now, c = ctx, o = {}) {
     const RR = mulberry32(21);
     for (let j = 0; j < 9; j++) {   // raised cushions
       const u = RR() * 2 - 1, zz = RR() * 2 - 1, p = mids[Math.min(mids.length - 1, ((u + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
-      if (Math.hypot(u, zz) / 1.42 > e || !imgOK(p.id)) continue;
+      const v = variantFor(p.id, j + u * 10 + zz);
+      if (Math.hypot(u, zz) / 1.42 > e || !imgOK(p.id, v)) continue;
       const [x, y0, kk] = surfXY(u * 1.1, zz, sf), y = y0 + 8 * kk, k = (.5 + .35 * p.g) * sz * kk;
-      items.push({ y, f: () => { c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; drawImg(c, p.id, x, y, k); c.restore(); } });
+      items.push({ y, f: () => { c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; drawImg(c, p.id, x, y, k, v); c.restore(); } });
     }
   }
   const ring = (key, x, y, r) => { if (!th) hlRing(c, key, x, y, r, now); };
@@ -1083,24 +1095,24 @@ function drawScene(now, c = ctx, o = {}) {
   S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 * k }); });
   const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
   S.plants.filter(p => !isSurf(p.id)).forEach(p => {
-    const [x, y, k] = onSurf(p.x, zOf(p), sf);
+    const [x, y, k] = onSurf(p.x, zOf(p), sf), v = variantFor(p.id, p.x);
     items.push({ y, f: () => {
       let hh = 40 * k;
-      if (imgOK(p.id)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4 * k, plantK(p) * k); c.restore(); }
+      if (imgOK(p.id, v)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4 * k, plantK(p) * k, v); c.restore(); }
       else { c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); }
       const cy = y - Math.min(hh, 60 * k) / 2 - 6 * k; ring(p.id, x, cy, 34 * k); hits.push({ name: p.id, x, y: cy, r: 28 * k });
     } });
   });
-  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8 * k, k); ring(d.id, x, y - 8 * k, 30 * k); hits.push({ name: d.id, x, y: y - 8 * k, r: 24 * k }); } }); });
+  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf), v = variantFor(d.id, d.x); items.push({ y, f: () => { if (imgOK(d.id, v)) drawImg(c, d.id, x, y + 8 * k, k, v, Math.sin(d.x * 17) * .55); ring(d.id, x, y - 8 * k, 30 * k); hits.push({ name: d.id, x, y: y - 8 * k, r: 24 * k }); } }); });
   Object.keys(thm.assets.decorations || {}).forEach((id, i) => {   // a theme's own decorations, where their pictures exist
     if (!imgOK(id)) return; const R2 = mulberry32(51 + i * 7), [x, y, k] = surfXY(R2() * 1.6 - .8, R2() * 1.6 - .8, sf);
     items.push({ y, f: () => drawImg(c, id, x, y + 6 * k, k) });
   });
   S.mush.forEach(m => {
-    const [x, y, k] = onSurf(m.x, zOf(m), sf);
+    const [x, y, k] = onSurf(m.x, zOf(m), sf), v = variantFor(m.id, m.x);
     items.push({ y, f: () => {
       let cy = y - 16 * k;
-      if (imgOK(m.id)) { const hh = drawImg(c, m.id, x, y + 6 * k, k); cy = y + 6 * k - hh / 2; } else { c.save(); c.translate(x, y - 2 * k); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
+      if (imgOK(m.id, v)) { const hh = drawImg(c, m.id, x, y + 6 * k, k, v); cy = y + 6 * k - hh / 2; } else { c.save(); c.translate(x, y - 2 * k); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
       ring(m.id, x, cy, 24 * k); hits.push({ name: m.id, x, y: cy, r: 22 * k });
     } });
   });
@@ -1428,7 +1440,7 @@ function advice() {
   return [TR('새 정령을 넣으려면 뚜껑을 열어야 해요. 그러면 습도가 조금 내려가요.', 'Adding a sprite means opening the lid, which lowers humidity a bit.'), TR('같은 색 정령끼리 모여 살면 그 색 아기가 더 자주 태어난대요.', 'Sprites of the same color have that color of baby more often.'), TR('숲 흙에는 가끔 귀한 씨앗이 숨어 있어요.', 'Forest soil sometimes hides a rare seed.')][jarDay() % 3];
 }
 function openShop() {
-  const items = SHOP.map(it => {
+  const items = SHOP.filter(it => !it.theme || it.theme === S.themeId).map(it => {
     const d = DEXI[it.id], n = it.kind === 'spirit' ? count(it.id) : it.kind === 'deco' ? (S.deco || []).filter(x => x.id === it.id).length : S.plants.filter(p => p.id === it.id).length;
     const max = it.kind === 'spirit' ? 5 : it.max, full = n >= max;
     return `<div class="shop-item"><canvas width="104" height="104" data-icon="${it.id}"></canvas><div class="t"><b>${nm(d)}</b>${esc(LANG === 'en' ? d.ne : d.nk).split('. ')[0]}.</div>
