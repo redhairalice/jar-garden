@@ -111,6 +111,8 @@ body.designing #stage { max-width: calc((100svh - 400px) * 400 / 480); }
 #guide[hidden] { display: none; }
 #bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: rgba(18, 23, 20, .92); border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
 #bubble[hidden] { display: none; }
+#zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+#zoom button { width: 36px; height: 36px; border-radius: 50%; background: rgba(18, 23, 20, .72); border: 1px solid var(--line); color: var(--ink); font-size: 20px; line-height: 1; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 #design { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px; }
 #design h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
 #design h2 small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
@@ -184,6 +186,7 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
         <canvas id="cv" width="400" height="480"></canvas>
         <div id="guide" hidden></div>
         <div id="bubble" hidden></div>
+        <div id="zoom"><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></div>
       </div>
       <div id="design" hidden></div>
       <div class="controls" id="controls"></div>
@@ -661,7 +664,7 @@ let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = F
 const fogCtx = fogCv.getContext('2d');
 // ---- photographic textures: rendered once into offscreen canvases at 2x ----
 const TK = 2;
-function mkCv(w, h, tk = TK) { const v = document.createElement('canvas'); v.width = Math.ceil(w * tk); v.height = Math.ceil(h * tk); v._tk = tk; const c = v.getContext('2d'); c.scale(tk, TK); return [v, c]; }
+function mkCv(w, h, tk = TK) { const v = document.createElement('canvas'); v.width = Math.ceil(w * tk); v.height = Math.ceil(h * tk); v._tk = tk; const c = v.getContext('2d'); c.scale(tk, tk); return [v, c]; }
 function grain(c, amt, seed) {   // per-pixel luminance noise, like film grain
   const R = mulberry32(seed), d = c.getImageData(0, 0, c.canvas.width, c.canvas.height), a = d.data;
   for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const n = (R() - .5) * amt; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
@@ -699,14 +702,14 @@ const MAT = {   // seamless tiles, seen from above; each is about this many logi
     c.fillStyle = '#24211d'; c.fillRect(0, 0, S0, S0);
     const cols = [[128, 122, 112], [150, 142, 128], [104, 100, 94], [140, 126, 108], [118, 112, 100], [160, 152, 140], [122, 104, 90]];
     for (let i = 0; i < 230; i++) { const rx = 2.8 + R() * 4.2, ry = rx * (.62 + R() * .3), rot = R() * 3, col = cols[(R() * cols.length) | 0]; wrap(S0, R() * S0, R() * S0, (x, y) => stone(c, x, y, rx, ry, rot, col)); }
-  }),
+  }, 16, 4),
   char: () => tile('char', 64, 9, (c, S0, R) => {
     c.fillStyle = '#0e0d0d'; c.fillRect(0, 0, S0, S0);
     for (let i = 0; i < 150; i++) {
       const r = 2 + R() * 3, n = 5 + (R() * 3 | 0), sh = 24 + R() * 24 | 0, pts = []; for (let j = 0; j < n; j++) { const a = j / n * 6.28 + R() * .5, rr = r * (.7 + R() * .5); pts.push([Math.cos(a) * rr, Math.sin(a) * rr * .85]); }
       wrap(S0, R() * S0, R() * S0, (x, y) => { c.fillStyle = `rgb(${sh},${sh - 2},${sh - 4})`; c.beginPath(); pts.forEach(([a, b], j) => c[j ? 'lineTo' : 'moveTo'](x + a, y + b)); c.closePath(); c.fill(); c.strokeStyle = 'rgba(200,200,214,.13)'; c.lineWidth = .5; c.stroke(); });
     }
-  }, 20),
+  }, 20, 4),
   soilF: () => soilTile(true), soilP: () => soilTile(false),
   moss_silk: () => mossTile('moss_silk', [46, 72, 30], [[120, 160, 70], [90, 130, 50], [150, 180, 90]], 0),
   moss_pine: () => mossTile('moss_pine', [50, 66, 28], [[140, 160, 60], [110, 140, 50], [170, 180, 80]], 1),
@@ -717,12 +720,12 @@ function soilTile(forest) {
     for (let i = 0; i < 1400; i++) { const dark = R() < .5, rx = .4 + R() * 1.3, ry = .4 + R(), col = dark ? `rgba(10,6,3,${.3 + R() * .4})` : `rgba(${110 + R() * 40 | 0},${76 + R() * 30 | 0},${48 + R() * 20 | 0},${.25 + R() * .35})`; wrap(S0, R() * S0, R() * S0, (x, y) => { c.fillStyle = col; ell(c, x, y, rx, ry); c.fill(); }); }
     for (let i = 0; i < (forest ? 40 : 12); i++) { const col = `rgb(${92 + R() * 40 | 0},${52 + R() * 20 | 0},${30 + R() * 12 | 0})`, rx = 1.5 + R() * 3, ry = .7 + R(), rot = R() * 3; wrap(S0, R() * S0, R() * S0, (x, y) => { c.fillStyle = col; ell(c, x, y, rx, ry, rot); c.fill(); }); }
     for (let i = 0; i < (forest ? 14 : 40); i++) { const rr = .7 + R() * 1.1; wrap(S0, R() * S0, R() * S0, (x, y) => stone(c, x, y, rr, rr * .9, 0, [196, 192, 182])); }
-  }, 20);
+  }, 20, 4);
 }
 function mossTile(key, base, cols, pine) {
   return tile(key, 128, pine ? 31 : 29, (c, S0, R) => {
     c.fillStyle = `rgb(${base})`; c.fillRect(0, 0, S0, S0);
-    for (let i = 0; i < 90; i++) { const r = 5 + R() * 14, dark = R() < .5; wrap(S0, R() * S0, R() * S0, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, dark ? 'rgba(10,20,5,.35)' : 'rgba(150,180,90,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    for (let i = 0; i < 90; i++) { const r = 5 + R() * 14, dark = R() < .5; wrap(S0, R() * S0, R() * S0, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, dark ? 'rgba(10,20,5,.16)' : 'rgba(150,180,90,.1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
     for (let i = 0; i < 5200; i++) {
       const [r, g, b] = cols[(R() * 3) | 0], a = .35 + R() * .5, s = .5 + R() * 1.2, rot = R() * 6.28;
       wrap(S0, R() * S0, R() * S0, (x, y) => {
@@ -730,15 +733,15 @@ function mossTile(key, base, cols, pine) {
         else { c.fillStyle = `rgba(${r},${g},${b},${a})`; ell(c, x, y, s, s * .8, rot); c.fill(); }
       });
     }
-  }, 14);
+  }, 14, 4);
 }
 const PATS = new Map();
-function pat(c, key, ky = 1, scale = 1) {   // a repeating fill for a material, squashed by ky when seen from above
-  const id = key + ky + scale; let p = PATS.get(id);
+function pat(c, key, ky = 1, scale = 1, rot = 0) {   // a repeating fill for a material, squashed by ky when seen from above
+  const id = key + ky + scale + rot; let p = PATS.get(id);
   const im = TEXI[key], photo = im && im.complete && im.naturalWidth > 0;
   if (p && p.photo === photo) return p.p;
   const src = photo ? im : MAT[key](), k = photo ? 150 / im.naturalWidth : 1 / (src._tk || TK);
-  const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(k * scale, k * scale * ky));
+  const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(1, ky).rotate(rot).scale(k * scale));
   PATS.set(id, { p: pp, photo }); return pp;
 }
 function roomTex(mode, cur) {   // the wall far behind and the wooden table the jar stands on, seen from above
@@ -814,9 +817,10 @@ function surf() { const h = soilH(); return { h, y: hY(h), r: jarR(h) }; }
 const frac = v => v - Math.floor(v);
 function zOf(o) { if (o.z == null) o.z = frac(Math.sin(o.x * 12.9898 + String(o.id || o.k).length * 7.1) * 43758.5) * 1.7 - .85; return o.z; }
 // Things in the jar are small next to it, so that with the camera inside they are drawn at their own size (sharp, no zoom).
-const CAM_Z = 2.2, CAM_F = 170 / CAM_Z;   // inside: zoom, and how far below the back edge of the soil the view is centred
-const IK = 1.3 / CAM_Z;
-const VX = 84, VB = 80, VF = 52;   // the patch of soil the inside camera sees: ±VX across, VB behind and VF in front of the middle
+// Zoom steps: 1 shows the whole jar from outside; from Z_IN up the camera is inside, looking down at the soil.
+const ZOOMS = [1, 1.7, 2.6, 3.6], Z_IN = 1.7;
+const IK = 1.3 / ZOOMS[ZOOMS.length - 1];
+const VX = 110, VB = 90, VF = 70;   // the patch of soil the inside camera sees: ±VX across, VB behind and VF in front of the middle
 function onSurf(x, z, sf) { return surfXY(clamp((x - TCX) / (TW / 2), -1, 1), z, sf); }
 function surfXY(u, z, sf) {   // u, z in -1..1 -> [x, y, size factor]
   const Y = sf.y + (z < 0 ? z * VB : z * VF), X = CX + u * VX * (1 - .25 * Math.max(0, -z));
@@ -837,18 +841,18 @@ function drawCork(c, lift = 0) {
 function layerSolid(c, h0, h1, key) {   // a poured layer: its side through the front glass, then its top
   if (h1 - h0 < .4) return;
   const p = envelope(h0, h1);
-  c.fillStyle = pat(c, key, .85); c.fill(p);
+  c.fillStyle = pat(c, key, .85, .55); c.fill(p);
   let g = c.createLinearGradient(CX - RMAX, 0, CX + RMAX, 0); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(.3, 'rgba(0,0,0,.15)'); g.addColorStop(.62, 'rgba(0,0,0,.22)'); g.addColorStop(1, 'rgba(0,0,0,.66)'); c.fillStyle = g; c.fill(p);
   const r = jarR(h1), y = hY(h1);
-  ell(c, CX, y, r, r * KY); c.fillStyle = pat(c, key, KY); c.fill();
+  ell(c, CX, y, r, r * KY); c.fillStyle = pat(c, key, KY, .55); c.fill();
   g = c.createRadialGradient(CX - r * .4, y - r * KY * .5, 10, CX, y, r * 1.1); g.addColorStop(0, 'rgba(255,240,215,.08)'); g.addColorStop(.6, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = g; c.fill();
 }
 // pouring: grains stream in through the neck and land across the rising surface
 const POUR = {
-  gravel: { n: 3, r: [1.6, 3.2], cols: ['#8a847a', '#a39b8d', '#6f6a62', '#b4aa98', '#7e7064'] },
-  char: { n: 3, r: [1.4, 2.6], cols: ['#1d1b1a', '#2a2725', '#151413'] },
-  soilF: { n: 9, r: [.7, 1.6], cols: ['#3e2b1d', '#5a4029', '#2c1f15', '#6b4e33'] },
-  soilP: { n: 9, r: [.7, 1.5], cols: ['#2f241b', '#45342a', '#d8d4ca', '#231a13'] },
+  gravel: { n: 6, r: [1.6, 3.2], cols: ['#8a847a', '#a39b8d', '#6f6a62', '#b4aa98', '#7e7064'] },
+  char: { n: 6, r: [1.4, 2.6], cols: ['#1d1b1a', '#2a2725', '#151413'] },
+  soilF: { n: 16, r: [.7, 1.6], cols: ['#3e2b1d', '#5a4029', '#2c1f15', '#6b4e33'] },
+  soilP: { n: 16, r: [.7, 1.5], cols: ['#2f241b', '#45342a', '#d8d4ca', '#231a13'] },
 };
 const ease = f => 1 - (1 - f) ** 2;
 function pour(key, hs, now) {
@@ -876,9 +880,18 @@ function streak(c, pts, w, a) {   // soft reflection of the window running down 
   c.strokeStyle = g; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
 }
 const sideLine = (f, h0, h1, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const h = h0 + (h1 - h0) * i / n; return [CX + f * jarR(h), hY(h)]; });
-// camera: 0 shows the whole jar (while building it, and on the shelf); 1 is a camera inside, looking down at the soil
-function camK(now) { if (S.phase === 'design') return 0; if (!fx.lidT) return 1; const k = clamp((now - fx.lidT - 900) / 1800, 0, 1); return k * k * (3 - 2 * k); }
-function camera(k) { const sf = surf(), fy = sf.y - sf.r * KY + CAM_F, z = 1 + (CAM_Z - 1) * k, wx = CX, wy = 240 + (fy - 240) * k; return { z, tx: 200 - wx * z, ty: 240 - wy * z }; }
+let zoomLv = (() => { try { const v = localStorage.getItem('jargarden-zoom'); if (v !== null && +v >= 0 && +v < ZOOMS.length) return +v; } catch (e) { } return 2; })();
+const view = { z: ZOOMS[zoomLv], px: 0, py: 0 };   // current zoom (eases to the step) and pan, in jar units
+function setZoom(d) { zoomLv = clamp(zoomLv + d, 0, ZOOMS.length - 1); try { localStorage.setItem('jargarden-zoom', zoomLv); } catch (e) { } renderZoom(); }
+function renderZoom() { const b = document.querySelectorAll('#zoom button'); if (b.length) { b[0].disabled = zoomLv === 0; b[1].disabled = zoomLv === ZOOMS.length - 1; } }
+function camera(hTop) {   // looks at the surface at height hTop: its far edge sits near the top of the view
+  const zt = ZOOMS[zoomLv]; view.z += (zt - view.z) * .14; if (Math.abs(zt - view.z) < .002) view.z = zt;
+  const z = view.z, k = clamp((z - 1) / (Z_IN - 1), 0, 1), r = jarR(hTop), sy = hY(hTop), wy0 = sy - r * KY + 200 / z;
+  const mx = Math.max(0, r * .9 - 200 / z), my = Math.max(0, sy + r * KY * .85 - 240 / z - wy0);
+  view.px = clamp(view.px, -mx, mx); view.py = clamp(view.py, 0, my);
+  const wx = 200 + (CX + view.px - 200) * k, wy = 240 + (wy0 + view.py - 240) * k;
+  return { z, k, tx: 200 - wx * z, ty: 240 - wy * z };
+}
 const toWorld = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [(x - m.tx) / m.z, (y - m.ty) / m.z]; };
 const toScreen = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [x * m.z + m.tx, y * m.z + m.ty]; };
 function fogBox() { return (fx.camk || 0) > .5 ? { x0: 0, x1: CW, y0: 0, y1: CH, s: true } : FB; }
@@ -905,7 +918,10 @@ function drawScene(now, c = ctx, o = {}) {
     c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, CW, CH); contactShadow(c);
     c.fillStyle = 'rgba(150,190,170,.08)'; c.fill(JAR); drawGlass(c, .6, () => drawCork(c)); return;
   }
-  const ck = th ? 0 : camK(now), cam = camera(ck);
+  const fb = layerF('base', now), chr = S.design.base === 'charcoal', fgv = chr ? clamp(fb / .7, 0, 1) : fb, fc = chr ? clamp((fb - .7) / .3, 0, 1) : 0;
+  const hg = fb > 0 ? LG.gravel * ease(fgv) : 0, hc = hg + (chr ? LG.char * ease(fc) : 0);
+  const fs = layerF('soil', now), sk = S.design.soil === 'forest' ? 'soilF' : 'soilP', hs = hc + (fs > 0 ? LG.soil * ease(fs) : 0);
+  const cam = th ? { z: 1, k: 0, tx: 0, ty: 0 } : camera(hs), ck = cam.k;
   if (!th) { fx.cam = cam; fx.camk = ck; }
   c.setTransform(px, 0, 0, px, 0, 0);
   if (th) c.clearRect(0, 0, CW, CH); else c.drawImage(roomTex(mode, S.curtain), 0, 0, CW, CH);
@@ -921,14 +937,11 @@ function drawScene(now, c = ctx, o = {}) {
   c.fillStyle = `rgba(${ck > 0 ? '14,26,20' : '150,190,170'},${.06 + .3 * ck})`; c.fill(JAR);   // from inside, the far glass dims the room behind it
   c.strokeStyle = 'rgba(200,225,215,.16)'; c.lineWidth = 1.2; ell(c, CX, hY(0), jarR(0), jarR(0) * KY); c.stroke();
   const hits = th ? [] : (fx.hits = []);
-  let h = 0; const fb = layerF('base', now), chr = S.design.base === 'charcoal';
   if (fb > 0) {
-    const fgv = chr ? clamp(fb / .7, 0, 1) : fb, hg = LG.gravel * ease(fgv);
-    layerSolid(c, 0, hg, 'gravel'); if (fgv < 1 && !th) pour('gravel', hg, now); h = hg;
-    if (chr && fb > .7) { const fc = (fb - .7) / .3, hc = h + LG.char * ease(fc); layerSolid(c, h, hc, 'char'); if (fc < 1 && !th) pour('char', hc, now); h = hc; }
+    layerSolid(c, 0, hg, 'gravel'); if (fgv < 1 && !th) pour('gravel', hg, now);
+    if (fc > 0) { layerSolid(c, hg, hc, 'char'); if (fc < 1 && !th) pour('char', hc, now); }
   }
-  const fs = layerF('soil', now), sk = S.design.soil === 'forest' ? 'soilF' : 'soilP';
-  if (fs > 0) { const hs = h + LG.soil * ease(fs); layerSolid(c, h, hs, sk); if (fs < 1 && !th) pour(sk, hs, now); }
+  if (fs > 0) { layerSolid(c, hc, hs, sk); if (fs < 1 && !th) pour(sk, hs, now); }
   const sf = surf();
   // the back glass wall seen from inside: soft vertical reflections
   if (ck > 0) for (const [f, a] of [[-.55, .07], [.48, .05]]) { const x = CX + f * sf.r, g = c.createLinearGradient(0, hY(HJ * .7), 0, sf.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.6, `rgba(255,255,255,${a * ck})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - 6, hY(HJ * .7), 12, sf.y - hY(HJ * .7)); }
@@ -948,7 +961,7 @@ function drawScene(now, c = ctx, o = {}) {
     c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
     mids.forEach((p, i) => {
       c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
-      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); c.fillStyle = pat(c, MAT[p.id] ? p.id : 'moss_silk', KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.restore();
+      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = MAT[p.id] ? p.id : 'moss_silk'; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
     });
     const g = c.createRadialGradient(CX - sf.r * .4, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, `rgba(255,245,215,${.1 * lk})`); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
     c.restore();
@@ -1084,30 +1097,48 @@ function drawThumbs() { document.querySelectorAll('canvas[data-icon]').forEach(e
 
 // ================= input on the jar =================
 function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; }
-let wiping = false, wipeStart = 0;
+let wiping = false, wipeStart = 0, drag = null, pinch = 0;
+const ptrs = new Map();
+function fogAt(x, y) { const B = fogBox(); if (!B.s) [x, y] = toWorld(x, y); const i = ((x - B.x0) / (B.x1 - B.x0) * FW) | 0, j = ((y - B.y0) / (B.y1 - B.y0) * FH) | 0; return i < 0 || j < 0 || i >= FW || j >= FH ? 0 : S.fog[j * FW + i]; }
+const pinchD = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+// tap: look at something; rub fogged glass: wipe it; drag: look around; pinch or wheel: zoom a step
 cv.addEventListener('pointerdown', e => {
-  if (S.phase === 'design') return;
   const [ex, ey] = toCanvas(e), [x, y] = toWorld(ex, ey);
-  for (let i = fx.hits.length - 1; i >= 0; i--) {   // front-most first
-    const h = fx.hits[i]; if (Math.hypot(h.x - x, h.y - y) > h.r) continue;
-    if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
-    if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 1; say(TR('곰팡이 치움 +1', 'Mold cleared +1'), h.x, h.y - 20); renderAll(); save(); } return; }
-    if (h.name) { say(nm(DEXI[h.name]), h.x, h.y - 26); return; }
+  ptrs.set(e.pointerId, [ex, ey]); try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+  if (ptrs.size === 2) { pinch = pinchD(); drag = null; wiping = false; return; }
+  if (S.phase !== 'design') {
+    for (let i = fx.hits.length - 1; i >= 0; i--) {   // front-most first
+      const h = fx.hits[i]; if (Math.hypot(h.x - x, h.y - y) > h.r) continue;
+      if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
+      if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 1; say(TR('곰팡이 치움 +1', 'Mold cleared +1'), h.x, h.y - 20); renderAll(); save(); } return; }
+      if (h.name) { say(nm(DEXI[h.name]), h.x, h.y - 26); return; }
+    }
+    if (fogAt(ex, ey) > .25) { wiping = true; wipeStart = fogAvg(); wipeAt(ex, ey); return; }
   }
-  wiping = true; wipeStart = fogAvg(); cv.setPointerCapture(e.pointerId); wipeAt(ex, ey);
+  drag = { x: ex, y: ey, px: view.px, py: view.py };
 });
-cv.addEventListener('pointermove', e => { if (wiping) { const [x, y] = toCanvas(e); wipeAt(x, y); } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const [ex, ey] = toCanvas(e); ptrs.set(e.pointerId, [ex, ey]);
+  if (pinch && ptrs.size === 2) { const d = pinchD(); if (d / pinch > 1.3) { setZoom(1); pinch = d; } else if (d / pinch < .77) { setZoom(-1); pinch = d; } return; }
+  if (wiping) wipeAt(ex, ey);
+  else if (drag) { view.px = drag.px - (ex - drag.x) / view.z; view.py = drag.py - (ey - drag.y) / view.z; }
+});
+let wheelT = 0;
+cv.addEventListener('wheel', e => { e.preventDefault(); const n = performance.now(); if (n - wheelT < 250) return; wheelT = n; setZoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+$('#zoom').addEventListener('click', e => { const b = e.target.closest('[data-zoom]'); if (b) setZoom(+b.dataset.zoom); });
+const endPtr = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; drag = null; endWipe(); };
 const endWipe = () => {
   if (!wiping) return; wiping = false;
   const a = fogAvg();
-  if (S.phase === 'intro' && S.intro.pause === 'wipe' && a < .3) { S.intro.pause = null; S.coins += 10; discover('m_fog'); guide(TR('반짝! 결로를 닦으면 코인을 받아요. 아침마다 김이 서리니 자주 닦아 주세요.', 'Sparkle! Wiping fog earns coins. It fogs up every morning.')); }
-  else if (S.phase === 'live' && wipeStart > .3 && a < .15) {
+  if (S.phase === 'intro' && S.intro.pause === 'wipe' && a < .45) { S.intro.pause = null; S.coins += 10; discover('m_fog'); guide(TR('반짝! 결로를 닦으면 코인을 받아요. 아침마다 김이 서리니 자주 닦아 주세요.', 'Sparkle! Wiping fog earns coins. It fogs up every morning.')); }
+  else if (S.phase === 'live' && wipeStart > .3 && a < .22) {
     const dk = dayKey(Date.now()); if (S.wipe.day !== dk) S.wipe = { day: dk, n: 0 };
     if (S.wipe.n < 4) { S.wipe.n++; S.coins += 2; say(TR('반짝! +2', 'Sparkle! +2'), 200, 200); discover('m_fog'); }
   }
   renderAll(); save();
 };
-cv.addEventListener('pointerup', endWipe); cv.addEventListener('pointercancel', endWipe);
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr); renderZoom();
 function wipeAt(x, y) {   // screen coordinates
   const B = fogBox(); if (!B.s) [x, y] = toWorld(x, y); const cx = (x - B.x0) / (B.x1 - B.x0) * FW - .5, cy = (y - B.y0) / (B.y1 - B.y0) * FH - .5;
   for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const d = Math.hypot(i - cx, (j - cy) * .85); if (d < 1.5) S.fog[j * FW + i] = Math.max(0, S.fog[j * FW + i] - .45 * (1 - d / 1.5)); }
