@@ -77,6 +77,12 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 700; 
 .tile .bar { position: relative; height: 6px; border-radius: 3px; background: #26302a; margin-top: 4px; overflow: hidden; }
 .tile .band { position: absolute; top: 0; bottom: 0; background: #3c5a34; }
 .tile .fill { position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
+.shelfrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jar { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 11px; color: var(--muted); padding: 0 1px 4px; line-height: 1.3; }
+.jar canvas { width: 100%; aspect-ratio: 400 / 480; display: block; border-bottom: 7px solid #5d4430; box-shadow: 0 6px 8px -4px rgba(0, 0, 0, .6); background: linear-gradient(transparent 70%, rgba(255, 240, 210, .04)); }
+.jar b { font-size: 12.5px; color: var(--ink); margin-top: 6px; }
+.jar.cur b { color: var(--moss); }
+.jar:disabled { opacity: 1; } .jar.locked canvas { opacity: .5; } .jar.locked b { color: var(--muted); }
 .jtile { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; text-align: left; width: 100%; font-size: 13px; color: var(--muted); }
 .jtile b { display: block; color: var(--ink); font-size: 14px; }
 .jtile.cur { border-color: var(--moss); background: var(--moss-soft); }
@@ -865,42 +871,71 @@ function streak(c, pts, w, a) {   // soft reflection of the window running down 
   c.strokeStyle = g; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
 }
 const sideLine = (f, h0, h1, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const h = h0 + (h1 - h0) * i / n; return [CX + f * jarR(h), hY(h)]; });
-function drawScene(now) {
-  const c = ctx, t = now / 1000, hr = new Date().getHours(), night = hr >= 21 || hr < 5;
-  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+// camera: 0 shows the whole jar (while building it, and on the shelf); 1 is a camera inside, looking down at the soil
+const CAM_Z = 2.2, CAM_F = 170 / CAM_Z;   // inside: zoom, and how far below the back edge of the soil the view is centred
+function camK(now) { if (S.phase === 'design') return 0; if (!fx.lidT) return 1; const k = clamp((now - fx.lidT - 900) / 1800, 0, 1); return k * k * (3 - 2 * k); }
+function camera(k) { const sf = surf(), fy = sf.y - sf.r * KY + CAM_F, z = 1 + (CAM_Z - 1) * k, wx = CX, wy = 240 + (fy - 240) * k; return { z, tx: 200 - wx * z, ty: 240 - wy * z }; }
+const toWorld = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [(x - m.tx) / m.z, (y - m.ty) / m.z]; };
+const toScreen = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [x * m.z + m.tx, y * m.z + m.ty]; };
+function fogBox() { return (fx.camk || 0) > .5 ? { x0: 0, x1: CW, y0: 0, y1: CH, s: true } : FB; }
+function drawGlass(c, lk, front) {
+  const rn = jarR(HJ), ry = hY(HJ);
+  c.lineWidth = 3; c.strokeStyle = 'rgba(170,205,190,.3)'; c.stroke(JAR); c.lineWidth = 1; c.strokeStyle = 'rgba(230,245,238,.5)'; c.stroke(JAR);
+  c.strokeStyle = 'rgba(200,225,215,.35)'; c.lineWidth = 3; ell(c, CX, ry, rn, rn * KY); c.stroke();
+  front();
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(235,248,242,.7)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(CX, ry, rn, rn * KY, 0, .1, Math.PI - .1); c.stroke();
+  c.strokeStyle = 'rgba(200,225,215,.25)'; c.lineWidth = 1; ell(c, CX, ry, rn - 4, (rn - 4) * KY); c.stroke();
+  const hl = .2 + .55 * lk;
+  streak(c, sideLine(-.82, HJ * .12, HJ * .8), 6, hl);
+  streak(c, sideLine(-.62, HJ * .2, HJ * .7), 1.8, hl * .5);
+  streak(c, sideLine(.86, HJ * .15, HJ * .72), 3, hl * .3);
+  c.strokeStyle = `rgba(255,255,255,${hl * .55})`; c.lineWidth = 4; c.beginPath(); c.ellipse(CX, hY(HJ * .55), jarR(HJ * .55) * .92, jarR(HJ * .55) * KY * .92, 0, Math.PI * 1.12, Math.PI * 1.42); c.stroke();
+  c.strokeStyle = 'rgba(200,232,216,.22)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(CX, hY(0), jarR(0) - 3, (jarR(0) - 3) * KY, 0, .15, Math.PI - .15); c.stroke();
+}
+function contactShadow(c) { c.save(); c.translate(CX, BY + 1); c.scale(1, KY); const r0 = jarR(0), g = c.createRadialGradient(0, 0, r0 * .8, 0, 0, r0 * 1.12); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-r0 * 1.2, -r0 * 1.2, r0 * 2.4, r0 * 2.4); c.restore(); }
+// o.thumb: a still picture of the whole jar for the shelf (no background, nothing moves); o.empty: glass only
+function drawScene(now, c = ctx, o = {}) {
+  const t = now / 1000, hr = new Date().getHours(), night = hr >= 21 || hr < 5, th = !!o.thumb, px = o.px || DPR;
   const mode = lightMode(hr), lk = LIGHT[mode].k * (S.curtain === 2 ? .22 : S.curtain === 1 ? .72 : 1);
-  c.drawImage(roomTex(mode, S.curtain), 0, 0, CW, CH);
-  // shadow cast toward the viewer, the dark contact ring, and light focused through the glass
-  c.save(); c.translate(CX + 40, BY + 40); c.rotate(-.25); c.scale(1, .45);
-  { const g = c.createRadialGradient(0, 0, 0, 0, 0, 175); g.addColorStop(0, `rgba(0,0,0,${.35 + .3 * lk})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-200, -200, 400, 400); }
-  c.translate(50, 30); { const g = c.createRadialGradient(0, 0, 0, 0, 0, 55); g.addColorStop(0, `rgba(205,240,200,${.2 * lk})`); g.addColorStop(1, 'rgba(205,240,200,0)'); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); }
-  c.restore();
-  c.save(); c.translate(CX, BY + 1); c.scale(1, KY); { const r0 = jarR(0); const g = c.createRadialGradient(0, 0, r0 * .8, 0, 0, r0 * 1.12); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-r0 * 1.2, -r0 * 1.2, r0 * 2.4, r0 * 2.4); } c.restore();
-  // back half of the glass, seen through the front
+  if (o.empty) {
+    c.setTransform(px, 0, 0, px, 0, 0); c.clearRect(0, 0, CW, CH); contactShadow(c);
+    c.fillStyle = 'rgba(150,190,170,.08)'; c.fill(JAR); drawGlass(c, .6, () => drawCork(c)); return;
+  }
+  const ck = th ? 0 : camK(now), cam = camera(ck);
+  if (!th) { fx.cam = cam; fx.camk = ck; }
+  c.setTransform(px, 0, 0, px, 0, 0);
+  if (th) c.clearRect(0, 0, CW, CH); else c.drawImage(roomTex(mode, S.curtain), 0, 0, CW, CH);
+  c.setTransform(px * cam.z, 0, 0, px * cam.z, px * cam.tx, px * cam.ty);
+  if (!th) {   // shadow cast toward the viewer, and light focused through the glass
+    c.save(); c.translate(CX + 40, BY + 40); c.rotate(-.25); c.scale(1, .45);
+    { const g = c.createRadialGradient(0, 0, 0, 0, 0, 175); g.addColorStop(0, `rgba(0,0,0,${.35 + .3 * lk})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-200, -200, 400, 400); }
+    c.translate(50, 30); { const g = c.createRadialGradient(0, 0, 0, 0, 0, 55); g.addColorStop(0, `rgba(205,240,200,${.2 * lk})`); g.addColorStop(1, 'rgba(205,240,200,0)'); c.fillStyle = g; c.fillRect(-60, -60, 120, 120); }
+    c.restore();
+  }
+  contactShadow(c);
   c.save(); c.clip(JAR);
-  c.fillStyle = 'rgba(150,190,170,.06)'; c.fill(JAR);
+  c.fillStyle = `rgba(${ck > 0 ? '14,26,20' : '150,190,170'},${.06 + .3 * ck})`; c.fill(JAR);   // from inside, the far glass dims the room behind it
   c.strokeStyle = 'rgba(200,225,215,.16)'; c.lineWidth = 1.2; ell(c, CX, hY(0), jarR(0), jarR(0) * KY); c.stroke();
-  // layers
-  fx.hits = [];
+  const hits = th ? [] : (fx.hits = []);
   let h = 0; const fb = layerF('base', now), chr = S.design.base === 'charcoal';
   if (fb > 0) {
     const fgv = chr ? clamp(fb / .7, 0, 1) : fb, hg = LG.gravel * ease(fgv);
-    layerSolid(c, 0, hg, 'gravel'); if (fgv < 1) pour('gravel', hg, now); h = hg;
-    if (chr && fb > .7) { const fc = (fb - .7) / .3, hc = h + LG.char * ease(fc); layerSolid(c, h, hc, 'char'); if (fc < 1) pour('char', hc, now); h = hc; }
+    layerSolid(c, 0, hg, 'gravel'); if (fgv < 1 && !th) pour('gravel', hg, now); h = hg;
+    if (chr && fb > .7) { const fc = (fb - .7) / .3, hc = h + LG.char * ease(fc); layerSolid(c, h, hc, 'char'); if (fc < 1 && !th) pour('char', hc, now); h = hc; }
   }
   const fs = layerF('soil', now), sk = S.design.soil === 'forest' ? 'soilF' : 'soilP';
-  if (fs > 0) { const hs = h + LG.soil * ease(fs); layerSolid(c, h, hs, sk); if (fs < 1) pour(sk, hs, now); }
+  if (fs > 0) { const hs = h + LG.soil * ease(fs); layerSolid(c, h, hs, sk); if (fs < 1 && !th) pour(sk, hs, now); }
   const sf = surf();
-  // root sprites burrow against the front glass, inside the soil
-  const hm = sf.h - LG.soil * .45, rm = jarR(hm);
-  S.sp.forEach(s => {
-    if (s.k !== 'root' || fs < 1) return;
-    let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, hop: 0 }; RT.set(s, r); }
-    const u = clamp((s.x - TCX) / (TW / 2), -1, 1) * .8, x = CX + u * rm, peek = Math.max(0, Math.sin(t * .5 + r.ph)) ** 3, y = hY(hm) + Math.sqrt(1 - u * u) * rm * KY - 6 - peek * 10 - r.hop, k = s.baby ? .7 : 1;
-    c.fillStyle = 'rgba(20,12,6,.6)'; ell(c, x, y + 2, 19 * k, 17 * k); c.fill();
-    c.save(); c.translate(x, y); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t }); c.restore(); hlRing(c, spKey(s), x, y, s.baby ? 18 : 24, now);
-    r.px = x; r.py = y; fx.hits.push({ s, x, y, r: s.baby ? 20 : 27 });
-  });
+  // the back glass wall seen from inside: soft vertical reflections
+  if (ck > 0) for (const [f, a] of [[-.55, .07], [.48, .05]]) { const x = CX + f * sf.r, g = c.createLinearGradient(0, hY(HJ * .7), 0, sf.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.6, `rgba(255,255,255,${a * ck})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - 6, hY(HJ * .7), 12, sf.y - hY(HJ * .7)); }
+  if (ck > 0) {   // from inside: the glass wall rising from the edge of the soil mirrors the moss, and beads with water where they meet
+    c.save(); c.globalAlpha = ck; const out = new Path2D(); out.rect(0, 0, CW, CH); out.ellipse(CX, sf.y, sf.r, sf.r * KY, 0, 0, Math.PI * 2); c.clip(out, 'evenodd');
+    c.translate(CX, sf.y); c.scale(1, KY); const g = c.createRadialGradient(0, 0, sf.r, 0, 0, sf.r * 1.3); g.addColorStop(0, 'rgba(70,104,44,.55)'); g.addColorStop(.35, 'rgba(40,60,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-sf.r * 1.4, -sf.r * 1.4, sf.r * 2.8, sf.r * 2.8);
+    c.restore();
+    c.save(); c.globalAlpha = ck; c.strokeStyle = 'rgba(225,242,230,.4)'; c.lineWidth = 1; c.beginPath(); c.ellipse(CX, sf.y, sf.r, sf.r * KY, 0, Math.PI, 0); c.stroke();
+    const DB = mulberry32(41); c.fillStyle = 'rgba(235,245,240,.5)'; for (let i = 0; i < 60; i++) { const a = Math.PI * (1 + DB()), up = DB() ** 2 * 26; ell(c, CX + Math.cos(a) * sf.r * 1.005, sf.y + Math.sin(a) * sf.r * KY - up - 1.5, .5 + DB() * 1.1, .6 + DB() * 1.3); c.fill(); }
+    c.restore();
+  }
   // moss carpet spreading out from the middle, then everything standing on it, back to front
   const fm = layerF('moss', now), mosses = S.plants.filter(p => p.id.startsWith('moss')), mids = mosses.length ? mosses : (S.design.moss ? [{ id: S.design.moss, g: .25, hp: 1 }] : []);
   const items = [];
@@ -921,9 +956,9 @@ function drawScene(now) {
       items.push({ y, f: () => { c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; drawImg(c, p.id, x, y, k); c.restore(); } });
     }
   }
-  // litter and mold lie flat
+  const ring = (key, x, y, r) => { if (!th) hlRing(c, key, x, y, r, now); };
   const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) { const [x, y] = onSurf(JX0 + LR() * TW, LR() * 2 - 1, sf); leaf(c, x, y, 7, 3, LR() * 3, ['#7d5530', '#8f6c3a', '#6a4a2a'][i % 3]); }
-  S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); fx.hits.push({ mold: m, x, y, r: 16 }); });
+  S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 }); });
   const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
   S.plants.filter(p => !p.id.startsWith('moss')).forEach(p => {
     const [x, y, k] = onSurf(p.x, zOf(p), sf);
@@ -931,74 +966,82 @@ function drawScene(now) {
       let hh = 40;
       if (imgOK(p.id)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4, plantK(p) * k); c.restore(); }
       else { c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); }
-      const cy = y - Math.min(hh, 60) / 2 - 6; hlRing(c, p.id, x, cy, 34, now); fx.hits.push({ name: p.id, x, y: cy, r: 28 });
+      const cy = y - Math.min(hh, 60) / 2 - 6; ring(p.id, x, cy, 34); hits.push({ name: p.id, x, y: cy, r: 28 });
     } });
   });
-  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8, k); hlRing(c, d.id, x, y - 8, 30, now); fx.hits.push({ name: d.id, x, y: y - 8, r: 24 }); } }); });
+  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8, k); ring(d.id, x, y - 8, 30); hits.push({ name: d.id, x, y: y - 8, r: 24 }); } }); });
   S.mush.forEach(m => {
     const [x, y, k] = onSurf(m.x, zOf(m), sf);
     items.push({ y, f: () => {
       let cy = y - 16;
       if (imgOK(m.id)) { const hh = drawImg(c, m.id, x, y + 6, k); cy = y + 6 - hh / 2; } else { c.save(); c.translate(x, y - 2); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
-      hlRing(c, m.id, x, cy, 24, now); fx.hits.push({ name: m.id, x, y: cy, r: 22 });
+      ring(m.id, x, cy, 24); hits.push({ name: m.id, x, y: cy, r: 22 });
     } });
   });
-  S.sp.forEach(s => {   // dew puffs and rolies wander over the moss
-    if (s.k === 'root') return;
+  S.sp.forEach(s => {
+    if (s.k === 'root' && fs < 1) return;
     let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, vx: (Math.random() < .5 ? -1 : 1) * rnd(6, 14), vz: rnd(-.05, .05), hop: 0 }; RT.set(s, r); }
-    const dt = 1 / 60;
-    if (!night) {
+    if (!night && !th && s.k !== 'root') {   // dew puffs and rolies wander over the moss
+      const dt = 1 / 60;
       s.x += r.vx * dt * (s.k === 'pebble' ? .5 : 1); if (s.x < JX0 + 30 || s.x > JX1 - 30) { r.vx *= -1; s.x = clamp(s.x, JX0 + 30, JX1 - 30); } if (Math.random() < .002) r.vx *= -1;
       s.z = clamp(zOf(s) + r.vz * dt, -.85, .85); if (Math.abs(s.z) >= .85 || Math.random() < .003) r.vz = -r.vz || .04;
     }
-    const [x, y0, k] = onSurf(s.x, zOf(s), sf);
-    const y = s.k === 'dew' ? y0 - 14 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 14)) - r.hop : y0 - 8 - r.hop;
-    r.hop *= .9;
+    const [x, y0, k] = onSurf(s.x, zOf(s), sf), sz = s.baby ? .7 : 1;
+    let y;
+    if (s.k === 'root') y = y0 + 8 - Math.max(0, Math.sin(t * .5 + r.ph)) ** 3 * 9 - r.hop;   // peeks out of its burrow
+    else if (s.k === 'dew') y = y0 - 14 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 14)) - r.hop;
+    else y = y0 - 8 - r.hop;
+    if (!th) r.hop *= .9;
     items.push({ y: y0, f: () => {
-      c.fillStyle = 'rgba(0,0,0,.3)'; ell(c, x + 2, y0 + 2, 11 * k, 4 * k); c.fill();
-      c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore(); hlRing(c, spKey(s), x, y, s.baby ? 18 : 24, now);
-      r.px = x; r.py = y; fx.hits.push({ s, x, y, r: s.baby ? 20 : 27 });
+      if (s.k === 'root') { c.fillStyle = 'rgba(16,10,5,.85)'; ell(c, x, y0, 15 * k * sz, 5.5 * k * sz); c.fill(); c.save(); c.beginPath(); c.rect(x - 40, y0 - 80, 80, 80); c.clip(); }
+      else { c.fillStyle = 'rgba(0,0,0,.3)'; ell(c, x + 2, y0 + 2, 11 * k, 4 * k); c.fill(); }
+      c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore();
+      if (s.k === 'root') c.restore();
+      ring(spKey(s), x, y, s.baby ? 18 : 24);
+      if (!th) { r.px = x; r.py = y; } hits.push({ s, x, y, r: s.baby ? 20 : 27 });
     } });
   });
   items.sort((a, b) => a.y - b.y).forEach(it => it.f());
   // window light across the jar, and the curved glass darkening toward its edges
   { const g = c.createLinearGradient(FB.x0, FB.y0, FB.x1, FB.y1); g.addColorStop(0, `rgba(255,246,225,${.1 * lk})`); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); c.fillStyle = g; c.fill(JAR); }
-  c.lineWidth = 20; c.strokeStyle = 'rgba(6,14,10,.25)'; c.stroke(JAR); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke(JAR);
-  // fog on the glass
+  if (ck < 1) { c.globalAlpha = 1 - ck; c.lineWidth = 20; c.strokeStyle = 'rgba(6,14,10,.25)'; c.stroke(JAR); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke(JAR); c.globalAlpha = 1; }
+  const fbx = th ? FB : fogBox();
+  if (!fbx.s) drawFog(c, fbx);
+  c.restore();
+  if (!th) drawParts(c, now);
+  const showCork = S.phase !== 'design' || fx.lidT;
+  const drop = fx.lidT ? clamp((now - fx.lidT) / 700, 0, 1) : 1;
+  const lifted = !th && (S.vent > 0 || now - fx.liftT < 1600 || drop < 1);
+  if (ck < 1) {
+    c.save(); c.globalAlpha = 1 - ck;
+    drawGlass(c, lk, () => { if (showCork && !lifted) drawCork(c); });
+    if (showCork && lifted) {
+      const rn = jarR(HJ), ry = hY(HJ);
+      if (drop < 1) { c.translate(0, -80 * (1 - drop) ** 2); drawCork(c); }
+      else { c.translate(CX + rn + 26, ry - 6); c.rotate(.5); c.translate(-CX, -ry); drawCork(c); }
+    }
+    c.restore();
+  }
+  c.setTransform(px, 0, 0, px, 0, 0);
+  if (ck > 0) {   // camera inside: foreground moss out of focus, and a lens vignette
+    c.globalAlpha = ck;
+    let g = c.createLinearGradient(0, CH - 90, 0, CH); g.addColorStop(0, 'rgba(14,22,10,0)'); g.addColorStop(1, 'rgba(14,22,10,.9)'); c.fillStyle = g; c.fillRect(0, CH - 90, CW, 90);
+    for (const [x, y, r, col] of [[30, 470, 90, '40,70,24'], [380, 480, 110, '34,60,20'], [200, 520, 120, '30,52,18']]) { g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},.85)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+    g = c.createRadialGradient(200, 220, 160, 200, 240, 340); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+    c.globalAlpha = 1;
+    const fbx = fogBox(); if (fbx.s) drawFog(c, fbx);
+  }
+  if (th) return;
+  if (night) { c.fillStyle = 'rgba(6,12,30,.42)'; c.fillRect(0, 0, CW, CH); }
+  else if (S.curtain === 2) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, 0, CW, CH); }
+}
+function drawFog(c, B) {   // condensation: the fog grid stretched over box B, plus droplets where it is thick
   const img = fogCtx.createImageData(FW, FH);
   for (let i = 0; i < FW * FH; i++) { img.data[i * 4] = 226; img.data[i * 4 + 1] = 234; img.data[i * 4 + 2] = 232; img.data[i * 4 + 3] = Math.round(S.fog[i] * 200); }
   fogCtx.putImageData(img, 0, 0);
-  c.imageSmoothingEnabled = true; c.drawImage(fogCv, FB.x0 - 14, FB.y0 - 14, FB.x1 - FB.x0 + 28, FB.y1 - FB.y0 + 28);
-  const DR = mulberry32(5); c.fillStyle = 'rgba(255,255,255,.7)';
-  for (let i = 0; i < 110; i++) { const px = FB.x0 + DR() * (FB.x1 - FB.x0), py = FB.y0 + DR() * (FB.y1 - FB.y0), ci = Math.min(FW - 1, ((px - FB.x0) / (FB.x1 - FB.x0) * FW) | 0) + Math.min(FH - 1, ((py - FB.y0) / (FB.y1 - FB.y0) * FH) | 0) * FW; if (S.fog[ci] > .35) { ell(c, px, py, 1.1 + DR() * 1.5, 1.1 + DR() * 1.7); c.fill(); } }
-  c.restore();
-  drawParts(c, now);
-  // glass: outline, rim and reflections
-  const rn = jarR(HJ), ry = hY(HJ);
-  c.save();
-  c.lineWidth = 3; c.strokeStyle = 'rgba(170,205,190,.3)'; c.stroke(JAR); c.lineWidth = 1; c.strokeStyle = 'rgba(230,245,238,.5)'; c.stroke(JAR);
-  c.strokeStyle = 'rgba(200,225,215,.35)'; c.lineWidth = 3; ell(c, CX, ry, rn, rn * KY); c.stroke();   // lip, back half shows through
-  const showCork = S.phase !== 'design' || fx.lidT;
-  const drop = fx.lidT ? clamp((now - fx.lidT) / 700, 0, 1) : 1;
-  const lifted = S.vent > 0 || now - fx.liftT < 1600 || drop < 1;
-  if (showCork && !lifted) drawCork(c);
-  c.lineCap = 'round'; c.strokeStyle = 'rgba(235,248,242,.7)'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(CX, ry, rn, rn * KY, 0, .1, Math.PI - .1); c.stroke();
-  c.strokeStyle = 'rgba(200,225,215,.25)'; c.lineWidth = 1; ell(c, CX, ry, rn - 4, (rn - 4) * KY); c.stroke();
-  const hl = .2 + .55 * lk;
-  streak(c, sideLine(-.82, HJ * .12, HJ * .8), 6, hl);
-  streak(c, sideLine(-.62, HJ * .2, HJ * .7), 1.8, hl * .5);
-  streak(c, sideLine(.86, HJ * .15, HJ * .72), 3, hl * .3);
-  c.strokeStyle = `rgba(255,255,255,${hl * .55})`; c.lineWidth = 4; c.beginPath(); c.ellipse(CX, hY(HJ * .55), jarR(HJ * .55) * .92, jarR(HJ * .55) * KY * .92, 0, Math.PI * 1.12, Math.PI * 1.42); c.stroke();   // window caught on the shoulder
-  c.strokeStyle = 'rgba(200,232,216,.22)'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(CX, hY(0), jarR(0) - 3, (jarR(0) - 3) * KY, 0, .15, Math.PI - .15); c.stroke();   // thick glass base
-  c.restore();
-  if (showCork && lifted) {
-    c.save();
-    if (drop < 1) { c.translate(0, -80 * (1 - drop) ** 2); drawCork(c); }
-    else { c.translate(CX + rn + 26, ry - 6); c.rotate(.5); c.translate(-CX, -ry); drawCork(c); }
-    c.restore();
-  }
-  if (night) { c.fillStyle = 'rgba(6,12,30,.42)'; c.fillRect(0, 0, CW, CH); }
-  else if (S.curtain === 2) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, 0, CW, CH); }
+  const pad = B.s ? 30 : 14; c.imageSmoothingEnabled = true; c.drawImage(fogCv, B.x0 - pad, B.y0 - pad, B.x1 - B.x0 + pad * 2, B.y1 - B.y0 + pad * 2);
+  const DR = mulberry32(5), dk = B.s ? 1.8 : 1; c.fillStyle = 'rgba(255,255,255,.7)';
+  for (let i = 0; i < 110; i++) { const px = B.x0 + DR() * (B.x1 - B.x0), py = B.y0 + DR() * (B.y1 - B.y0), ci = Math.min(FW - 1, ((px - B.x0) / (B.x1 - B.x0) * FW) | 0) + Math.min(FH - 1, ((py - B.y0) / (B.y1 - B.y0) * FH) | 0) * FW; if (S.fog[ci] > .35) { ell(c, px, py, (1.1 + DR() * 1.5) * dk, (1.1 + DR() * 1.7) * dk); c.fill(); } }
 }
 function drawSprite(c, id, o = {}) {
   if (id === 'root') drawRoot(c, o); else if (id === 'dew') drawDew(c, o); else if (id === 'pebble') drawPebble(c, o);
@@ -1040,14 +1083,14 @@ function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX 
 let wiping = false, wipeStart = 0;
 cv.addEventListener('pointerdown', e => {
   if (S.phase === 'design') return;
-  const [x, y] = toCanvas(e);
+  const [ex, ey] = toCanvas(e), [x, y] = toWorld(ex, ey);
   for (let i = fx.hits.length - 1; i >= 0; i--) {   // front-most first
     const h = fx.hits[i]; if (Math.hypot(h.x - x, h.y - y) > h.r) continue;
     if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
     if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 1; say(TR('곰팡이 치움 +1', 'Mold cleared +1'), h.x, h.y - 20); renderAll(); save(); } return; }
     if (h.name) { say(nm(DEXI[h.name]), h.x, h.y - 26); return; }
   }
-  wiping = true; wipeStart = fogAvg(); cv.setPointerCapture(e.pointerId); wipeAt(x, y);
+  wiping = true; wipeStart = fogAvg(); cv.setPointerCapture(e.pointerId); wipeAt(ex, ey);
 });
 cv.addEventListener('pointermove', e => { if (wiping) { const [x, y] = toCanvas(e); wipeAt(x, y); } });
 const endWipe = () => {
@@ -1061,13 +1104,13 @@ const endWipe = () => {
   renderAll(); save();
 };
 cv.addEventListener('pointerup', endWipe); cv.addEventListener('pointercancel', endWipe);
-function wipeAt(x, y) {
-  const cx = (x - FB.x0) / (FB.x1 - FB.x0) * FW - .5, cy = (y - FB.y0) / (FB.y1 - FB.y0) * FH - .5;
+function wipeAt(x, y) {   // screen coordinates
+  const B = fogBox(); if (!B.s) [x, y] = toWorld(x, y); const cx = (x - B.x0) / (B.x1 - B.x0) * FW - .5, cy = (y - B.y0) / (B.y1 - B.y0) * FH - .5;
   for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const d = Math.hypot(i - cx, (j - cy) * .85); if (d < 1.5) S.fog[j * FW + i] = Math.max(0, S.fog[j * FW + i] - .45 * (1 - d / 1.5)); }
 }
 let bubbleT = 0;
 function say(text, x, y) {
-  const b = $('#bubble'), r = cv.getBoundingClientRect(), k = r.width / CW;
+  const b = $('#bubble'), r = cv.getBoundingClientRect(), k = r.width / CW; [x, y] = toScreen(x, y);
   b.textContent = text; b.style.left = clamp(x * k, 50, r.width - 50) + 'px'; b.style.top = Math.max(16, y * k) + 'px'; b.hidden = false;
   clearTimeout(bubbleT); bubbleT = setTimeout(() => b.hidden = true, 1600);
 }
@@ -1101,10 +1144,15 @@ function renderActions() {
     <button class="btn primary${S.intro.pause === 'shop' ? ' hl' : ''}" data-act="shop">🌱 ${TR('가게', 'Shop')}</button>
     <button class="btn" data-act="dex">📖 ${TR('도감', 'Guide')} ${Object.keys(S.dex).length}/${DEX.length}</button>`;
 }
-function renderShelf() {
-  $('#shelf').innerHTML = `<button class="jtile cur"><span class="ic">🫙</span><span><b>${TR('숲속 이끼 병', 'Mossy Forest')}</b>${S.phase === 'design' ? TR('만드는 중', 'Being built') : TR(jarDay() + '일째 · 식구 ' + S.sp.length, 'Day ' + jarDay() + ' · ' + S.sp.length + ' sprites')}</span></button>
-    <button class="jtile" disabled><span class="ic">${S.flags.jar2 ? '🌼' : '🔒'}</span><span><b>${TR('화사한 꽃밭', 'Flower Meadow')}</b>${S.flags.jar2 ? TR('다음 업데이트에서 만들어요', 'Coming next update') : TR('사흘째에 열려요', 'Opens on day 3')}</span></button>
-    <button class="jtile" disabled><span class="ic">🔒</span><span><b>${TR('신비한 밤의 숲', 'Night Forest')}</b>${TR('준비 중', 'Coming later')}</span></button>`;
+const JARS = [['숲속 이끼 병', 'Mossy Forest'], ['화사한 꽃밭', 'Flower Meadow'], ['신비한 밤의 숲', 'Night Forest']];
+function renderShelf() {   // every jar on the shelf, seen whole
+  const sub = [S.phase === 'design' ? TR('만드는 중', 'Being built') : TR(jarDay() + '일째 · 식구 ' + S.sp.length, 'Day ' + jarDay() + ' · ' + S.sp.length + ' sprites'), S.flags.jar2 ? TR('다음 업데이트에서', 'Next update') : TR('사흘째에 열려요', 'Opens on day 3'), TR('준비 중', 'Coming later')];
+  $('#shelf').innerHTML = `<div class="shelfrow">${JARS.map((n, i) => `<button class="jar${i ? ' locked' : ' cur'}"${i ? ' disabled' : ''}><canvas width="150" height="180" data-jar="${i}"></canvas><b>${TR(...n)}</b><small>${sub[i]}</small></button>`).join('')}</div>`;
+  shelfThumbs(true);
+}
+function shelfThumbs(force) {
+  const now = performance.now(); if (!force && now - (fx.thumbT || 0) < 3000) return; fx.thumbT = now;
+  document.querySelectorAll('#shelf canvas').forEach(el => { try { drawScene(now, el.getContext('2d'), { thumb: true, empty: el.dataset.jar !== '0', px: el.width / CW }); } catch (e) { console.error(e); } });
 }
 function renderFeed() {
   const ids = Object.keys(S.dex).sort((a, b) => S.dex[b].ts - S.dex[a].ts).slice(0, 12);
@@ -1296,7 +1344,7 @@ function step() {
     else if (now % 5000 < 300) { renderGauges(); renderHeader(); }
   }
 }
-function frame(t) { try { drawScene(t); } catch (e) { console.error(e); } requestAnimationFrame(frame); }
+function frame(t) { try { drawScene(t); shelfThumbs(); } catch (e) { console.error(e); } requestAnimationFrame(frame); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { catchUp(); checkMilestones(); renderAll(); } });
 window.addEventListener('pagehide', () => save());
 // start
