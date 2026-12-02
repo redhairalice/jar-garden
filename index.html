@@ -96,7 +96,8 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; 
 #chart { width: 100%; height: 110px; display: block; }
 .legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
-@media (min-width: 1101px) { #app { height: 100%; } .roster, .side { overflow-y: auto; } .main { overflow: hidden; } }
+@media (min-width: 1101px) { #app { height: 100%; } .roster, .side, .mapcol { overflow-y: auto; } .main { overflow: hidden; } }
+body.designing #stage { max-width: calc((100svh - 400px) * 400 / 480); }
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 320px; } .roster { grid-column: 1 / -1; grid-row: 2; border-right: 0; border-top: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; } .roster > div { flex: 1 1 260px; } }
 @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .mapcol { order: 0; } .side { order: 1; } .roster { order: 2; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .roster { grid-row: auto; } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } }
 #guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(255, 250, 240, .95); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(80, 60, 30, .12); }
@@ -967,7 +968,7 @@ function renderLog() {
   $('#log').innerHTML = S.log.slice(0, 40).map(l => `<li><span>${TR(l.d + '일째', 'Day ' + l.d)}</span>${esc(LANG === 'en' ? l.en : l.ko)}</li>`).join('') || `<li class="muted">${TR('아직 기록이 없어요.', 'Nothing yet.')}</li>`;
 }
 function renderDesign() {
-  const el = $('#design');
+  const el = $('#design'); document.body.classList.toggle('designing', S.phase === 'design');
   if (S.phase !== 'design') { el.hidden = true; return; } el.hidden = false;
   if (S.step >= DESIGN.length) {
     el.innerHTML = `<h2>${TR('병이 준비됐어요', 'Your jar is ready')}<small>${DESIGN.map(d => nm(d.opts.find(o => o.v === S.design[d.key]))).join(' · ')}</small></h2>
