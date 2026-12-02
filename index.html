@@ -150,7 +150,8 @@ const DEV = /[?&#]dev/.test(location.href);
 const HOUR_MS = 5 * 60 * 1000;          // 1 jar hour = 5 real minutes  (1 jar day = 2 h)
 const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
 const CW = 400, CH = 480;
-const JX0 = 62, JX1 = 338, JY0 = 112, JY1 = 442;  // jar body
+const TCX = 200, TTOP = 70, TW = 290, TH = 372;   // teardrop jar: center x, top, width, height
+const JX0 = TCX - TW / 2, JX1 = TCX + TW / 2, JY0 = TTOP, JY1 = TTOP + TH;  // its bounding box
 const GRAVEL = 34, CHAR = 12, SOIL = 72, SPR = 1.4;  // SPR: on-jar size of sprites and plants
 const FW = 10, FH = 12;                  // fog grid
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -584,7 +585,28 @@ function skyCols(h) {
   if (h < 19) return ['#f0b27f', '#f5dcc0'];
   return ['#5b5a86', '#e3a487'];
 }
-function jarBody(c) { const r = 30, rb = 36; c.beginPath(); c.moveTo(JX0 + r, JY0); c.lineTo(JX1 - r, JY0); c.quadraticCurveTo(JX1, JY0, JX1, JY0 + r); c.lineTo(JX1, JY1 - rb); c.quadraticCurveTo(JX1, JY1, JX1 - rb, JY1); c.lineTo(JX0 + rb, JY1); c.quadraticCurveTo(JX0, JY1, JX0, JY1 - rb); c.lineTo(JX0, JY0 + r); c.quadraticCurveTo(JX0, JY0, JX0 + r, JY0); c.closePath(); }
+// teardrop jar with a slanted rim and a cork set inside the neck
+const HW = TW / 2, RIM = { lx: TCX - HW * .34, ly: TTOP + TH * .02, rx: TCX + HW * .38, ry: TTOP + TH * .09 };
+function jarBody(c) {
+  const cx = TCX, t = TTOP, h = TH, b = JY1;
+  c.beginPath(); c.moveTo(RIM.lx, RIM.ly);
+  c.quadraticCurveTo(cx + HW * .04, t + h * .01, RIM.rx, RIM.ry);
+  c.bezierCurveTo(cx + HW * .44, t + h * .26, cx + HW * 1.06, t + h * .52, cx + HW * .96, b - h * .16);
+  c.bezierCurveTo(cx + HW * .88, b - h * .01, cx + HW * .45, b, cx, b);
+  c.bezierCurveTo(cx - HW * .45, b, cx - HW * .88, b - h * .01, cx - HW * .96, b - h * .16);
+  c.bezierCurveTo(cx - HW * 1.06, t + h * .52, cx - HW * .42, t + h * .24, RIM.lx, RIM.ly);
+  c.closePath();
+}
+function drawCork(c) {
+  const cx = TCX, t = TTOP, h = TH, off = h * .035, ch = h * .13, my = (RIM.ly + RIM.ry) / 2;
+  const g = c.createLinearGradient(RIM.lx, 0, RIM.rx, 0); g.addColorStop(0, '#c29263'); g.addColorStop(.5, '#a8794c'); g.addColorStop(1, '#8c6139');
+  c.fillStyle = g; c.beginPath(); c.moveTo(RIM.lx - 4, RIM.ly + off); c.quadraticCurveTo(cx, t + off + 4, RIM.rx + 4, RIM.ry + off);
+  c.lineTo(RIM.rx + 8, RIM.ry + off + ch); c.quadraticCurveTo(cx, t + off + ch + 12, RIM.lx - 8, RIM.ly + off + ch); c.closePath(); c.fill();
+  c.fillStyle = '#754e2b'; ell(c, cx + HW * .02, my + off + ch + 2, HW * .35, h * .026, .09); c.fill();
+  c.fillStyle = '#cfa174'; ell(c, cx + HW * .02, my + off, HW * .33, h * .022, .09); c.fill();
+  c.fillStyle = 'rgba(70,42,18,.35)';
+  for (let i = 0; i < 18; i++) { const px = RIM.lx + 10 + ((i * 29) % (RIM.rx - RIM.lx - 15)), py = RIM.ly + off + 8 + ((i * 17) % (ch - 10)); ell(c, px, py, (i % 2) + 1, (i % 2) + 1); c.fill(); }
+}
 function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / 650, 0, 1) : 1; }
 function drawScene(now) {
   const c = ctx, t = now / 1000, h = new Date().getHours(), night = h >= 21 || h < 5;
@@ -606,10 +628,11 @@ function drawScene(now) {
   }
   c.fillStyle = '#b88a5c'; c.fillRect(10, 6, 380, 7);
   // shelf
-  c.fillStyle = '#c99d6c'; c.fillRect(0, 440, CW, 40); c.fillStyle = '#ddb684'; c.fillRect(0, 436, CW, 7); c.fillStyle = 'rgba(90,60,30,.18)'; ell(c, 200, 444, 150, 6); c.fill();
+  c.fillStyle = '#c99d6c'; c.fillRect(0, 440, CW, 40); c.fillStyle = '#ddb684'; c.fillRect(0, 436, CW, 7); c.fillStyle = 'rgba(35,45,50,.14)'; ell(c, TCX, JY1 + 3, HW * .62, 8); c.fill();
   // jar interior
-  c.save(); jarBody(c); c.clip();
-  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(JX0, JY0, JX1 - JX0, JY1 - JY0);
+  c.save(); jarBody(c);
+  { const g = c.createLinearGradient(JX0, JY0, JX1, JY1); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.25, 'rgba(235,246,248,.15)'); g.addColorStop(.75, 'rgba(215,238,242,.2)'); g.addColorStop(1, 'rgba(255,255,255,.48)'); c.fillStyle = g; c.fill(); }
+  c.clip();
   let y = JY1; const R = mulberry32(7);
   const fg = layerF('base', now);
   if (fg > 0) {
@@ -659,7 +682,7 @@ function drawScene(now) {
   S.sp.forEach(s => {
     if (s.k === 'root') return;
     let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, vx: (Math.random() < .5 ? -1 : 1) * rnd(6, 14), hop: 0 }; RT.set(s, r); }
-    const dt = 1 / 60; if (!night) { s.x += r.vx * dt * (s.k === 'pebble' ? .5 : 1); if (s.x < JX0 + 22 || s.x > JX1 - 22) { r.vx *= -1; s.x = clamp(s.x, JX0 + 22, JX1 - 22); } if (Math.random() < .002) r.vx *= -1; }
+    const dt = 1 / 60; if (!night) { s.x += r.vx * dt * (s.k === 'pebble' ? .5 : 1); if (s.x < JX0 + 40 || s.x > JX1 - 40) { r.vx *= -1; s.x = clamp(s.x, JX0 + 40, JX1 - 40); } if (Math.random() < .002) r.vx *= -1; }
     let yy;
     if (s.k === 'dew') yy = sy - 24 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 16)) - r.hop;
     else yy = sy - 12 - r.hop;
@@ -674,23 +697,27 @@ function drawScene(now) {
   c.imageSmoothingEnabled = true; c.drawImage(fogCv, JX0 - 14, JY0 - 14, JX1 - JX0 + 28, JY1 - JY0 + 28);
   const DR = mulberry32(5); c.fillStyle = 'rgba(255,255,255,.75)';
   for (let i = 0; i < 90; i++) { const px = JX0 + DR() * (JX1 - JX0), py = JY0 + DR() * (JY1 - JY0), ci = Math.min(FW - 1, ((px - JX0) / (JX1 - JX0) * FW) | 0) + Math.min(FH - 1, ((py - JY0) / (JY1 - JY0) * FH) | 0) * FW; if (S.fog[ci] > .35) { ell(c, px, py, 1.2 + DR() * 1.6, 1.2 + DR() * 1.8); c.fill(); } }
+  // cork: seated inside the neck, or lifted out while the jar is aired / being closed
+  const showCork = S.phase !== 'design' || fx.lidT;
+  const drop = fx.lidT ? clamp((now - fx.lidT) / 700, 0, 1) : 1;
+  const lifted = S.vent > 0 || now - fx.liftT < 1600 || drop < 1;
+  if (showCork && !lifted) drawCork(c);
   c.restore();
   // glass
   c.save(); jarBody(c);
-  c.fillStyle = 'rgba(255,255,255,.06)'; c.fill(); c.strokeStyle = 'rgba(110,135,135,.6)'; c.lineWidth = 3; c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(JX0 + 17, JY0 + 40); c.lineTo(JX0 + 17, JY1 - 60); c.stroke();
-  c.lineWidth = 3; c.beginPath(); c.moveTo(JX1 - 16, JY0 + 60); c.lineTo(JX1 - 16, JY0 + 120); c.stroke();
+  c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.6)'; c.stroke();
+  c.lineWidth = 2.2; c.strokeStyle = '#627d85'; c.stroke();
+  c.beginPath(); c.moveTo(RIM.lx, RIM.ly); c.quadraticCurveTo(TCX + HW * .04, TTOP + TH * .05, RIM.rx, RIM.ry);
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3.5; c.stroke(); c.strokeStyle = '#627d85'; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.78)'; c.lineWidth = 5; c.beginPath(); c.moveTo(TCX - HW * .34, TTOP + TH * .15);
+  c.bezierCurveTo(TCX - HW * .45, TTOP + TH * .35, TCX - HW * .88, TTOP + TH * .56, TCX - HW * .84, JY1 - TH * .24); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.78)'; ell(c, TCX - HW * .8, JY1 - TH * .17, 2.5, 2.5); c.fill();
   c.restore();
-  // neck + lid
-  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(96, JY0 - 20, 208, 22); c.strokeStyle = 'rgba(110,135,135,.6)'; c.lineWidth = 3; c.strokeRect(96, JY0 - 20, 208, 22);
-  if (S.phase !== 'design' || fx.lidT) {
-    const drop = fx.lidT ? clamp((now - fx.lidT) / 700, 0, 1) : 1;
-    const open = S.vent > 0 || now - fx.liftT < 1600;
-    c.save(); c.translate(0, -60 * (1 - drop)); if (open) { c.translate(110, JY0 - 30); c.rotate(-.28); c.translate(-110, -(JY0 - 30) + -22); }
-    c.fillStyle = '#c99a63'; c.beginPath(); c.roundRect ? c.roundRect(90, JY0 - 38, 220, 22, 6) : c.rect(90, JY0 - 38, 220, 22); c.fill();
-    c.fillStyle = '#b5854f'; for (let x = 100; x < 305; x += 12) { ell(c, x, JY0 - 27, 1.4, 1.4); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(96, JY0 - 35, 200, 3);
-    c.restore();
+  if (showCork && lifted) {
+    c.save();
+    if (drop < 1) c.translate(0, -70 * (1 - drop));
+    else { c.translate(RIM.lx, RIM.ly); c.rotate(-.3); c.translate(-RIM.lx, -RIM.ly - 34); }
+    drawCork(c); c.restore();
   }
   if (night) { c.fillStyle = 'rgba(16,24,52,.38)'; c.fillRect(0, 0, CW, CH); c.fillStyle = 'rgba(255,250,215,.07)'; ell(c, 280, 180, 140, 220); c.fill(); }
   else if (S.curtain === 2) { c.fillStyle = 'rgba(70,45,35,.10)'; c.fillRect(0, 0, CW, CH); }
