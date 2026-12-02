@@ -236,9 +236,9 @@ const JAR_THEMES = {
     unlock: 'start', intro: true, starter: [],
     palette: { background: '#182019', glassTint: '#dce9df', highlight: '#f4f1d8', glow: '#b7d695' },
     // soil: one material per soil choice (or one string for both); surface: the choices for the top layer
-    materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['moss_silk', 'moss_pine'] },
+    materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['moss_silk', 'moss_pine'], surfaceBase: 'moss_floor' },
     assets: {
-      textures: { gravel: 'img/gravel.jpg', char: 'img/charcoal.jpg', soilF: 'img/forest-soil.jpg', soilP: 'img/potting-mix.jpg', moss_silk: 'img/moss-cushion.jpg', moss_pine: 'img/moss-fern.jpg' },
+      textures: { gravel: 'img/gravel.jpg', char: 'img/charcoal.jpg', soilF: 'img/forest-soil.jpg', soilP: 'img/potting-mix.jpg', moss_silk: 'img/moss-cushion.jpg', moss_pine: 'img/moss-fern.jpg', moss_floor: 'img/moss-fern.jpg' },
       plants: { moss_silk: spriteSet('moss-silk'), moss_pine: spriteSet('moss-pine'), fern: spriteSet('fern'), fittonia: spriteSet('fittonia') },
     },
     lighting: { temperature: 'soft-daylight', direction: 'upper-left', intensity: .75 },
@@ -771,7 +771,7 @@ let DPR = 1;
 function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; }
 resize(); window.addEventListener('resize', resize);
 const RT = new WeakMap();   // per-sprite animation state
-const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null, parts: [], hits: [] };
+const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null, parts: [], pourAt: {}, hits: [] };
 let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH;
 const fogCtx = fogCv.getContext('2d');
 // ---- photographic textures: rendered once into offscreen canvases at 2x ----
@@ -975,25 +975,37 @@ const POUR = {
 const ease = f => 1 - (1 - f) ** 2;
 function pour(key, hs, now) {
   const P = POUR[key] || POUR[MAT_ALIAS[key]] || POUR.soilP, r = jarR(hs) * .92, ny = hY(HJ);
-  for (let i = 0; i < P.n; i++) {
+  const interval = P.sprites ? 180 : 200;
+  if (now - (fx.pourAt[key] ?? -Infinity) < interval) return;
+  fx.pourAt[key] = now;
+  const burst = P.sprites ? P.n : Math.max(3, Math.ceil(P.n / 3));
+  for (let i = 0; i < burst; i++) {
     const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * r, x1 = CX + Math.cos(a) * d, y1 = hY(hs) + Math.sin(a) * d * KY, x0 = CX + rnd(-.45, .45) * RMAX * NECK, y0 = ny - 40 - rnd(0, 30);
     const sprite = P.sprites && P.sprites[(Math.random() * P.sprites.length) | 0];
     fx.parts.push({ x0, y0, x1, y1, t0: now, T: 260 + (y1 - y0) * 1.4, r: rnd(...P.r), size: P.size ? rnd(...P.size) : 0, rot: rnd(-.8, .8), spin: rnd(-.7, .7), sprite, col: P.cols[(Math.random() * P.cols.length) | 0] });
   }
 }
 function drawParts(c, now) {
-  fx.parts = fx.parts.filter(p => now - p.t0 < p.T + 160);
+  fx.parts = fx.parts.filter(p => now - p.t0 < p.T + (p.sprite ? 420 : 160));
   for (const p of fx.parts) {
     const t = (now - p.t0) / p.T;
+    if (t < 0) continue;
     if (t < 1) {
       const x = p.x0 + (p.x1 - p.x0) * t, y = p.y0 + (p.y1 - p.y0) * t * t, im = p.sprite && IMGS[p.sprite];
       if (im && im.complete && im.naturalWidth) { const s = p.size / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; c.save(); c.translate(x, y); c.rotate(p.rot + p.spin * t); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore(); }
       else { c.fillStyle = p.col; ell(c, x, y, p.r, p.r * .85); c.fill(); }
     }
-    else { const k = (t - 1) * p.T / 160; c.fillStyle = `rgba(200,190,170,${.25 * (1 - k)})`; ell(c, p.x1, p.y1, p.r * (1 + k * 3), p.r * (1 + k * 3) * KY); c.fill(); }   // a puff as it lands
+    else {
+      const landed = (t - 1) * p.T, im = p.sprite && IMGS[p.sprite];
+      if (im && im.complete && im.naturalWidth && landed < 420) {
+        const s = p.size / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
+        c.save(); c.globalAlpha = 1 - landed / 420; c.translate(p.x1, p.y1); c.rotate(p.rot + p.spin); c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
+      } else if (landed < 160) { const k = landed / 160; c.fillStyle = `rgba(200,190,170,${.2 * (1 - k)})`; ell(c, p.x1, p.y1, p.r * (1 + k * 2), p.r * (1 + k * 2) * KY); c.fill(); }
+    }
   }
 }
-function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / (key === 'moss' ? 1300 : 2200), 0, 1) : 1; }
+function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / (key === 'moss' ? 1300 : 2800), 0, 1) : 1; }
+const settledFill = f => ease(clamp((f - .2) / .8, 0, 1));
 function hlRing(c, key, x, y, r, now) {
   if (!fx.hl || fx.hl.k !== key) return; if (now > fx.hl.until) { fx.hl = null; renderSpecies(); return; }
   c.save(); c.strokeStyle = 'rgba(226,169,59,.95)'; c.lineWidth = 2.5; c.setLineDash([5, 4]); c.lineDashOffset = -now / 60; ell(c, x, y, r, r * .8); c.stroke(); c.restore();
@@ -1045,8 +1057,8 @@ function drawScene(now, c = ctx, o = {}) {
     c.fillStyle = 'rgba(150,190,170,.08)'; c.fill(JAR); drawGlass(c, .6, () => drawCork(c)); return;
   }
   const fb = layerF('base', now), chr = S.design.base === 'charcoal', fgv = chr ? clamp(fb / .7, 0, 1) : fb, fc = chr ? clamp((fb - .7) / .3, 0, 1) : 0;
-  const hg = fb > 0 ? LG.gravel * ease(fgv) : 0, hc = hg + (chr ? LG.char * ease(fc) : 0);
-  const fs = layerF('soil', now), sk = soilMat(thm, S.design.soil), hs = hc + (fs > 0 ? LG.soil * ease(fs) : 0);
+  const hg = fb > 0 ? LG.gravel * settledFill(fgv) : 0, hc = hg + (chr ? LG.char * settledFill(fc) : 0);
+  const fs = layerF('soil', now), sk = soilMat(thm, S.design.soil), hs = hc + (fs > 0 ? LG.soil * settledFill(fs) : 0);
   const cam = th ? { z: 1, k: 0, tx: 0, ty: 0 } : camera(hs), ck = cam.k;
   if (!th) { fx.cam = cam; fx.camk = ck; }
   c.setTransform(px, 0, 0, px, 0, 0);
@@ -1064,10 +1076,10 @@ function drawScene(now, c = ctx, o = {}) {
   c.strokeStyle = 'rgba(200,225,215,.16)'; c.lineWidth = 1.2; ell(c, CX, hY(0), jarR(0), jarR(0) * KY); c.stroke();
   const hits = th ? [] : (fx.hits = []);
   if (fb > 0) {
-    layerSolid(c, 0, hg, thm.materials.base); if (fgv < 1 && !th) pour(thm.materials.base, hg, now);
-    if (fc > 0) { layerSolid(c, hg, hc, thm.materials.charcoal); if (fc < 1 && !th) pour(thm.materials.charcoal, hc, now); }
+    layerSolid(c, 0, hg, thm.materials.base); if (fgv < .8 && !th) pour(thm.materials.base, hg, now);
+    if (fc > 0) { layerSolid(c, hg, hc, thm.materials.charcoal); if (fc < .8 && !th) pour(thm.materials.charcoal, hc, now); }
   }
-  if (fs > 0) { layerSolid(c, hc, hs, sk); if (fs < 1 && !th) pour(sk, hs, now); }
+  if (fs > 0) { layerSolid(c, hc, hs, sk); if (fs < .8 && !th) pour(sk, hs, now); }
   const sf = surf();
   // the back glass wall seen from inside: soft vertical reflections
   if (ck > 0) for (const [f, a] of [[-.55, .07], [.48, .05]]) { const x = CX + f * sf.r, g = c.createLinearGradient(0, hY(HJ * .7), 0, sf.y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.6, `rgba(255,255,255,${a * ck})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - 6, hY(HJ * .7), 12, sf.y - hY(HJ * .7)); }
@@ -1087,17 +1099,18 @@ function drawScene(now, c = ctx, o = {}) {
     c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
     mids.forEach((p, i) => {
       c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
-      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = p.id; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
+      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = thm.materials.surfaceBase || p.id; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
     });
+    c.save(); ell(c, CX, sf.y, sf.r * e, sf.r * KY * e); c.clip(); c.fillStyle = 'rgba(27,48,20,.25)'; c.fillRect(CX - sf.r, sf.y - sf.r * KY, sf.r * 2, sf.r * KY * 2); c.restore();
     const g = c.createRadialGradient(CX - sf.r * .4 * dir, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
     c.restore();
     const RR = mulberry32(21);
-    for (let j = 0; j < 9; j++) {   // raised cushions
+    for (let j = 0; j < 6; j++) {   // raised cushions stand apart from the darker moss carpet
       const u = RR() * 2 - 1, zz = RR() * 2 - 1, p = mids[Math.min(mids.length - 1, ((u + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
       const v = variantFor(p.id, j + u * 10 + zz);
       if (Math.hypot(u, zz) / 1.42 > e || !imgOK(p.id, v)) continue;
-      const [x, y0, kk] = surfXY(u * 1.1, zz, sf), y = y0 + 8 * kk, k = (.5 + .35 * p.g) * sz * kk;
-      items.push({ y, f: () => { c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; drawImg(c, p.id, x, y, k, v); c.restore(); } });
+      const [x, y0, kk] = surfXY(u * 1.1, zz, sf), y = y0 + 8 * kk, k = (.43 + .3 * p.g) * sz * kk;
+      items.push({ y, f: () => { c.save(); c.shadowColor = 'rgba(10,22,10,.5)'; c.shadowBlur = 5 * kk; c.shadowOffsetY = 3 * kk; if (p.hp < .55) c.filter = 'saturate(.65) brightness(1.08) sepia(.2)'; drawImg(c, p.id, x, y, k, v); c.restore(); } });
     }
   }
   const ring = (key, x, y, r) => { if (!th) hlRing(c, key, x, y, r, now); };
@@ -1387,6 +1400,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.opt) {
     const d = designSteps()[S.step]; S.design[d.key] = t.dataset.opt; fx.fill[d.key] = performance.now();
+    fx.pourAt = {};
     S.step++; renderAll(); save(); return;
   }
   if (t.id === 'redo') { S.design = {}; S.step = 0; fx.fill = {}; renderAll(); save(); return; }
