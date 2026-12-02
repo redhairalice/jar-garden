@@ -491,7 +491,7 @@ function tick(ts) {
     const adults = S.sp.filter(s => s.k === k && !s.baby); if (!adults.length) continue;
     const mood = k === 'root' ? (S.N > 15 && S.H > 55 ? 1 : .3) : k === 'dew' ? (S.M > 2 ? 1 : .35) : (S.litter > .3 ? 1 : .35);
     S.br[k] = Math.min(4, (S.br[k] || 0) + mood / 24 * (.6 + .4 * Math.min(adults.length, 2) / 2));
-    if (S.br[k] >= 4 && count(k) < 5) {
+    if (S.br[k] >= 3 && count(k) < 5) {
       S.br[k] = 0;
       const sameVar = adults.filter(a => a.v).length;
       const varRoll = Math.random() < .07 + sameVar * .08;
@@ -560,21 +560,31 @@ function goLive() {
 function checkMilestones() {
   const now = Date.now();
   if (S.phase !== 'live') return;
-  if (!S.flags.day2ByJar[S.themeId] && now >= S.day2At) {
+  const day = jarDay();
+  if (!S.flags.day2ByJar[S.themeId] && day >= 3) {
     S.flags.day2ByJar[S.themeId] = 1;
     addPlant('sorrel', .3);
     const r = S.sp.find(s => s.k === 'root' && !s.baby);
     addSpirit('root', { baby: true, gen: 2, x: r ? r.x + 24 : 200 });
-    log('깜짝 발견! 흙 속에 숨어 있던 씨앗이 싹트고, 아기 뿌리 요정이 태어났어요.', 'Surprise! A hidden seed sprouted, and a baby root sprite was born.');
+    log('셋째 날의 깜짝 발견! 숨은 씨앗이 싹트고 아기 뿌리 요정이 태어났어요.', 'A day-three surprise! A hidden seed sprouted and a baby root sprite was born.');
     discover('sorrel'); discover('root_baby');
   }
-  // Day 3 starts after two complete jar-days (4 real hours at the current time scale).
-  if (!S.flags.jar2 && now >= S.liveAt + 2 * REAL_MS_PER_JAR_DAY) {
+  // Use the displayed jar day so old saves and catch-up time unlock consistently.
+  if (!S.flags.jar2 && day >= 3) {
     S.flags.jar2 = 1; log('새 병이 열렸어요: 화사한 꽃밭', 'A new jar unlocked: Flower Meadow');
     toastSheet(TR('새 병이 열렸어요!', 'A new jar unlocked!'), TR('화사한 꽃밭 병을 선반에 올려 두었어요. 선반에서 눌러 직접 꾸며 보세요.', 'The Flower Meadow jar is on your shelf. Tap it to build it.'));
   }
+  // A small care reward arrives with each new jar day. Catch-up is capped to avoid a large windfall.
+  if (!S.flags.coinDayByJar) S.flags.coinDayByJar = {};
+  const paidDay = Number(S.flags.coinDayByJar[S.themeId]) || 1;
+  if (day > paidDay) {
+    const reward = Math.min(day - paidDay, 3) * 2;
+    S.coins += reward;
+    S.flags.coinDayByJar[S.themeId] = day;
+    log('병 속 하루를 돌봤어요. 코인 +' + reward, 'A day of care earned +' + reward + ' coins.');
+  }
   const dk = dayKey(now);
-  if (S.checkDay !== dk) { S.checkDay = dk; S.coins += 3; log('오늘도 들러 줘서 고마워요. 코인 3개', 'Thanks for visiting today. +3 coins'); }
+  if (S.checkDay !== dk) { S.checkDay = dk; S.coins += 5; log('오늘도 들러 줘서 고마워요. 코인 5개', 'Thanks for visiting today. +5 coins'); }
   const h = hourOf(now);
   if (h >= 21 || h < 5) discover('m_night');
   if (h >= 5 && h < 10 && fogAvg() > .2) discover('m_morning');
@@ -1516,7 +1526,7 @@ function step() {
     if (!busy && now - lastIntro >= INTRO_MS) { lastIntro = now; tick(now); introBeat(S.jh); renderAll(); save(now); }
   } else if (S.phase === 'live') {
     let did = false;
-    while (now - S.lastReal >= HOUR_MS) { tick(S.lastReal + HOUR_MS); S.lastReal += HOUR_MS; did = true; }
+    while (now - S.lastReal >= HOUR_MS) { tick(S.lastReal + HOUR_MS); S.lastReal += HOUR_MS; checkMilestones(); did = true; }
     checkMilestones();
     if (did) { renderAll(); save(); }
     else if (now % 5000 < 300) { renderGauges(); renderHeader(); }
