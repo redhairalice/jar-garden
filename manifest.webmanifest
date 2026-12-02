@@ -1,0 +1,16 @@
+{
+  "name": "병 속 정원",
+  "short_name": "병 속 정원",
+  "description": "유리병 속 작은 숲을 만들고, 정령과 식물을 도감에 모으는 힐링 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4ecdc",
+  "theme_color": "#f4ecdc",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

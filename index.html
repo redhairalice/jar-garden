@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>병 속 정원</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#f4ecdc">
+<meta name="author" content="빨간머리앨">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="병 속 정원">
+<meta name="description" content="유리병 속 작은 숲을 만들고, 정령과 식물을 도감에 모으는 힐링 게임">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f4ecdc;
+  --card: #fffaf0;
+  --ink: #3b352c;
+  --muted: #8b826f;
+  --line: #e3d7bf;
+  --moss: #5d8f45;
+  --moss-soft: #e3eed5;
+  --accent: #d47b48;
+  --gold: #e2a93b;
+  --font: 'Nunito', 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+body { min-height: 100svh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+:lang(ko) body, body:lang(ko) { font-family: 'Gowun Dodum', 'Nunito', 'Apple SD Gothic Neo', system-ui, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+#app { max-width: 520px; margin: 0 auto; padding: 8px 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+header { display: flex; align-items: center; gap: 8px; }
+header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
+header .sub { font-size: 12.5px; color: var(--muted); }
+header .grow { flex: 1; min-width: 0; }
+.pill { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 14px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 800; display: grid; place-items: center; }
+#stage { position: relative; width: 100%; max-width: calc((100svh - 300px) * 400 / 480); min-width: 240px; margin: 0 auto; }
+#cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #efe5d2; box-shadow: 0 2px 0 var(--line); }
+#guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(255, 250, 240, .95); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(80, 60, 30, .12); }
+#guide[hidden] { display: none; }
+#bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
+#bubble[hidden] { display: none; }
+#gauges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.gauge { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 5px 8px 6px; font-size: 12px; }
+.gauge .top { display: flex; justify-content: space-between; color: var(--muted); }
+.gauge .top b { color: var(--ink); font-weight: 800; }
+.gauge .bar { position: relative; height: 6px; border-radius: 3px; background: #efe6d3; margin-top: 4px; overflow: hidden; }
+.gauge .band { position: absolute; top: 0; bottom: 0; background: #d5e6c4; }
+.gauge .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
+#actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.act { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 7px 2px 6px; font-size: 12.5px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.act .em { font-size: 20px; line-height: 1.1; }
+.act.hl { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212, 123, 72, .25); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(212, 123, 72, .12); } }
+#design { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px; }
+#design h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+#design h2 small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+.opt b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+.opt.on { border-color: var(--moss); background: var(--moss-soft); }
+.big { width: 100%; margin-top: 10px; background: var(--moss); color: #fff; border-radius: 14px; padding: 11px; font-size: 16px; font-weight: 800; }
+.ghost { width: 100%; margin-top: 6px; color: var(--muted); font-size: 13px; padding: 4px; }
+#shelf { display: flex; gap: 6px; overflow-x: auto; }
+.jarchip { flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 5px 10px; font-size: 12.5px; color: var(--muted); }
+.jarchip.cur { color: var(--ink); border-color: var(--moss); }
+footer { text-align: center; font-size: 11.5px; color: var(--muted); padding-top: 4px; }
+footer button { text-decoration: underline; color: var(--muted); font-size: 11.5px; }
+/* sheets */
+#back { position: fixed; inset: 0; background: rgba(50, 40, 25, .35); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+#back[hidden] { display: none; }
+#sheet { background: var(--paper); width: 100%; max-width: 520px; max-height: 86svh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+@media (min-width: 640px) { #back { align-items: center; } #sheet { border-radius: 20px; } }
+#sheet h2 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+#sheet h2 .x { margin-left: auto; }
+#sheet p { margin: 6px 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+.tab { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 13px; }
+.tab.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.dexcard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px 4px 8px; text-align: center; font-size: 12.5px; line-height: 1.25; }
+.dexcard canvas { width: 64px; height: 64px; display: block; margin: 0 auto 2px; }
+.dexcard.no { color: var(--muted); }
+.stars { color: var(--gold); font-size: 11px; letter-spacing: 1px; }
+.detail canvas { width: 140px; height: 140px; display: block; margin: 4px auto; }
+.note { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 14px; }
+.shop-item { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin-bottom: 8px; }
+.shop-item canvas { width: 52px; height: 52px; flex: 0 0 auto; }
+.shop-item .t { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+.shop-item .t b { display: block; color: var(--ink); font-size: 15px; }
+.buy { background: var(--moss); color: #fff; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+.advice { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.advice canvas { width: 48px; height: 48px; flex: 0 0 auto; }
+.log { list-style: none; padding: 0; margin: 0; }
+.log li { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.log li span { color: var(--muted); font-size: 12px; margin-right: 6px; }
+/* discovery card */
+#card { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(50, 40, 25, .35); padding: 16px; }
+#card[hidden] { display: none; }
+#card .in { background: var(--card); border-radius: 22px; padding: 16px 18px; width: min(320px, 100%); text-align: center; box-shadow: 0 12px 40px rgba(60, 40, 20, .25); animation: pop .35s ease-out; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+#card .kicker { color: var(--accent); font-weight: 800; font-size: 13px; }
+#card h3 { margin: 2px 0 4px; font-size: 21px; }
+#card canvas { width: 150px; height: 150px; display: block; margin: 0 auto; }
+#card p { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="grow"><h1 id="title">병 속 정원</h1><div class="sub" id="sub"></div></div>
+    <span class="pill" id="coins" title="coins">🪙 0</span>
+    <button class="icon-btn" id="btnLang" aria-label="language">EN</button>
+    <button class="icon-btn" id="btnHelp" aria-label="help">?</button>
+  </header>
+  <div id="stage">
+    <canvas id="cv" width="400" height="480"></canvas>
+    <div id="guide" hidden></div>
+    <div id="bubble" hidden></div>
+  </div>
+  <div id="design" hidden></div>
+  <div id="gauges"></div>
+  <div id="actions"></div>
+  <div id="shelf"></div>
+  <footer>© 2026 빨간머리앨 · <button id="btnTerms"></button></footer>
+</div>
+<div id="back" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="card" hidden><div class="in"><div class="kicker" id="cardK"></div><canvas id="cardCv" width="300" height="300"></canvas><h3 id="cardN"></h3><div class="stars" id="cardS"></div><p id="cardT"></p><button class="big" id="cardOk"></button></div></div>
+<script>
+'use strict';
+// ================= basics =================
+const $ = s => document.querySelector(s);
+const SAVE = 'jargarden-v1', LKEY = 'jargarden-lang';
+let LANG = (() => { try { const s = localStorage.getItem(LKEY); if (s === 'ko' || s === 'en') return s; } catch (e) { } return /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'; })();
+const TR = (ko, en) => LANG === 'en' ? en : ko;
+const nm = o => LANG === 'en' ? o.en : o.ko;
+const DEV = /[?&#]dev/.test(location.href);
+const HOUR_MS = 5 * 60 * 1000;          // 1 jar hour = 5 real minutes  (1 jar day = 2 h)
+const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
+const CW = 400, CH = 480;
+const JX0 = 62, JX1 = 338, JY0 = 112, JY1 = 442;  // jar body
+const GRAVEL = 34, CHAR = 12, SOIL = 72, SPR = 1.4;  // SPR: on-jar size of sprites and plants
+const FW = 10, FH = 12;                  // fog grid
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Gemini images: put img/<id>.webp and list the id here; the code drawing is used otherwise.
+const IMG_AVAIL = [];
+const IMGS = {};
+IMG_AVAIL.forEach(id => { const im = new Image(); im.src = 'img/' + id + '.webp'; IMGS[id] = im; });
+
+// ================= encyclopedia =================
+const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['guest', '버섯과 손님', 'Visitors'], ['moment', '순간', 'Moments']];
+const DEX = [
+  { id: 'moss_silk', cat: 'plant', r: 1, ko: '비단이끼', en: 'Velvet moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '낮고 촘촘하게 깔려 병 속 물기를 오래 붙잡아 둬요. 직사광선보다 밝은 그늘을 좋아해요.', ne: 'A low, dense carpet that holds moisture. Prefers bright shade to direct sun.' },
+  { id: 'moss_pine', cat: 'plant', r: 1, ko: '솔이끼', en: 'Haircap moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '작은 소나무 숲처럼 뾰족뾰족 서 있어요. 빛을 좋아해서 밝은 자리에서 잘 자라요.', ne: 'Stands up like a tiny pine forest. Loves light.' },
+  { id: 'fern', cat: 'plant', r: 1, ko: '고사리', en: 'Fern', hk: '흙 속에 포자가 숨어 있을지도 몰라요.', he: 'Spores may be hiding in the soil.', nk: '돌돌 말린 새순이 며칠에 걸쳐 천천히 펼쳐져요. 그늘과 습기를 좋아해요.', ne: 'Its curled fiddlehead unrolls over a few days. Likes shade and moisture.' },
+  { id: 'fittonia', cat: 'plant', r: 2, ko: '피토니아', en: 'Fittonia', hk: '식물 가게에서 모종을 팔아요.', he: 'The plant shop sells seedlings.', nk: '잎맥이 그물처럼 하얗게 빛나요. 목이 마르면 축 늘어졌다가 물기를 찾으면 금방 일어나요.', ne: 'Its veins glow like a white net. Droops when thirsty, perks up fast.' },
+  { id: 'sorrel', cat: 'plant', r: 2, ko: '괭이밥', en: 'Wood sorrel', hk: '흙 속에 숨어 있던 씨앗. 하룻밤 지나고 다시 열어 보면…', he: 'A seed hidden in the soil. Come back after a night…', nk: '하트 잎 세 장이 모여 있어요. 밤이 되면 잎을 접고 잠들어요.', ne: 'Three heart-shaped leaves. It folds them up to sleep at night.' },
+  { id: 'violet', cat: 'plant', r: 3, ko: '숲 제비꽃', en: 'Wood violet', hk: '숲 흙으로 만든 병에서, 아주 가끔 싹이 튼대요.', he: 'Now and then it sprouts in jars made with forest soil.', nk: '숲 흙에 섞여 온 귀한 씨앗. 보랏빛 꽃이 피면 사진을 꼭 남겨 두세요.', ne: 'A rare seed that came with the forest soil.' },
+  { id: 'root', cat: 'spirit', r: 1, ko: '뿌리 요정', en: 'Root sprite', hk: '뚜껑을 닫으면 누군가 흙에서 얼굴을 내밀어요.', he: 'Close the lid and someone peeks out of the soil.', nk: '흙 속을 오가며 흙을 폭신하게 만들고 양분을 돌려요. 실제 병에서는 지렁이가 하는 일이에요.', ne: 'Tunnels through the soil, keeping it fluffy and fed. In a real jar, earthworms do this.' },
+  { id: 'dew', cat: 'spirit', r: 1, ko: '이슬 솜뭉치', en: 'Dew puff', hk: '곰팡이가 생기면 누군가 닦아 먹으러 와요.', he: 'When mold appears, someone comes to eat it.', nk: '민들레 홀씨처럼 통통 튀며 곰팡이를 닦아 먹어요. 실제 병에서는 톡토기가 하는 일이에요.', ne: 'Bounces like a dandelion seed and eats mold. In a real jar, springtails do this.' },
+  { id: 'pebble', cat: 'spirit', r: 1, ko: '조약돌 뚱이', en: 'Pebble roly', hk: '식물 가게에서 데려올 수 있어요.', he: 'You can adopt one at the plant shop.', nk: '조약돌을 등에 지고 다니며 떨어진 잎을 먹어 흙으로 돌려보내요. 실제 병에서는 쥐며느리가 하는 일이에요.', ne: 'Carries a pebble on its back and turns fallen leaves into soil. In a real jar, woodlice do this.' },
+  { id: 'root_baby', cat: 'spirit', r: 1, ko: '아기 뿌리 요정', en: 'Baby root sprite', hk: '흙이 폭신하고 양분이 넉넉하면…', he: 'When the soil is soft and rich…', nk: '이틀쯤 지나면 어른이 돼요. 엄마 요정 옆에서 흙 굴리기를 배워요.', ne: 'Grows up in about two jar days.' },
+  { id: 'dew_baby', cat: 'spirit', r: 1, ko: '아기 솜뭉치', en: 'Baby dew puff', hk: '솜뭉치가 먹을 곰팡이가 조금씩 있으면…', he: 'When puffs have a little mold to eat…', nk: '아직 잘 못 튀어서 데굴데굴 굴러다녀요.', ne: 'Can’t bounce yet, so it rolls around.' },
+  { id: 'pebble_baby', cat: 'spirit', r: 1, ko: '아기 뚱이', en: 'Baby roly', hk: '낙엽이 넉넉한 병에서…', he: 'In a jar with plenty of leaf litter…', nk: '등에 진 건 모래알만 한 조약돌이에요.', ne: 'Its pebble is the size of a grain of sand.' },
+  { id: 'dew_pink', cat: 'spirit', r: 3, ko: '분홍 솜뭉치', en: 'Pink dew puff', hk: '아기 솜뭉치 가운데 아주 드물게…', he: 'Very rarely among baby puffs…', nk: '노을빛 솜털. 분홍 솜뭉치끼리 모여 살면 분홍 아기가 더 자주 태어난대요.', ne: 'Sunset-colored fluff. Rumor says pink puffs together have more pink babies.' },
+  { id: 'pebble_acorn', cat: 'spirit', r: 3, ko: '도토리 뚱이', en: 'Acorn roly', hk: '아기 뚱이 가운데 아주 드물게…', he: 'Very rarely among baby rolies…', nk: '조약돌 대신 도토리 껍질을 쓰고 태어났어요.', ne: 'Born wearing an acorn cap instead of a pebble.' },
+  { id: 'root_bud', cat: 'spirit', r: 3, ko: '꽃눈 요정', en: 'Bud sprite', hk: '아기 뿌리 요정 가운데 아주 드물게…', he: 'Very rarely among baby root sprites…', nk: '머리에 새싹 대신 분홍 꽃봉오리가 달려 있어요.', ne: 'Has a pink bud instead of a sprout.' },
+  { id: 'mush_cap', cat: 'guest', r: 1, ko: '꼬마 갓버섯', en: 'Tiny cap', hk: '아주 촉촉한 날 저절로 돋아나요.', he: 'Pops up on very damp days.', nk: '하루쯤 머물다 사라지는 손님이에요. 흙 속 균사가 잘 지낸다는 신호예요.', ne: 'Stays about a day. A sign the fungi in the soil are happy.' },
+  { id: 'mush_bell', cat: 'guest', r: 2, ko: '종 버섯', en: 'Bell cap', hk: '커튼을 닫아 어둑하고 촉촉할 때…', he: 'When it is dim and damp behind the curtain…', nk: '가느다란 다리에 종 모양 갓. 어두운 날을 좋아해요.', ne: 'A bell on a thin stem. Likes dim days.' },
+  { id: 'slime', cat: 'guest', r: 2, ko: '노란 점균', en: 'Yellow slime mold', hk: '곰팡이가 조금 남아 있는 습한 병에…', he: 'In a damp jar with a bit of mold left…', nk: '버섯도 곰팡이도 아닌 신기한 생물. 그물 모양으로 천천히 기어 다녀요.', ne: 'Neither mushroom nor mold. Creeps slowly in a net shape.' },
+  { id: 'm_fog', cat: 'moment', r: 1, ko: '첫 결로', en: 'First fog', hk: '유리에 김이 서리면 닦아 보세요.', he: 'Wipe the glass when it fogs up.', nk: '닫힌 병 속 물이 돌고 있다는 증거예요. 아침마다 조금씩 맺혀요.', ne: 'Proof that water is cycling in the closed jar.' },
+  { id: 'm_unfurl', cat: 'moment', r: 1, ko: '고사리가 펼쳐진 날', en: 'The fern unfurls', hk: '돌돌 말린 새순을 지켜보세요.', he: 'Watch the curled fiddlehead.', nk: '말려 있던 새순이 활짝 펴진 날.', ne: 'The day the fiddlehead opened.' },
+  { id: 'm_morning', cat: 'moment', r: 2, ko: '아침 이슬', en: 'Morning dew', hk: '아침에 병을 열어 보세요.', he: 'Look at the jar in the morning.', nk: '밤새 식은 유리에 이슬이 송송.', ne: 'Dew beads on glass cooled overnight.' },
+  { id: 'm_night', cat: 'moment', r: 2, ko: '달빛 정원', en: 'Moonlit garden', hk: '밤늦게 병을 들여다보면…', he: 'Peek at the jar late at night…', nk: '모두 잠든 병 속에 달빛이 내려앉았어요.', ne: 'Moonlight settles on the sleeping jar.' },
+  { id: 'm_gen3', cat: 'moment', r: 3, ko: '3세대 탄생', en: 'Third generation', hk: '정령의 손주가 태어나면…', he: 'When a sprite’s grandchild is born…', nk: '처음 데려온 정령의 손주가 태어났어요.', ne: 'The grandchild of your first sprite was born.' },
+];
+const DEXI = Object.fromEntries(DEX.map(d => [d.id, d]));
+const PLANT = {
+  moss_silk: { light: [35, 75], rate: .010 }, moss_pine: { light: [60, 100], rate: .010 },
+  fern: { light: [30, 72], rate: .008 }, fittonia: { light: [30, 68], rate: .009 },
+  sorrel: { light: [50, 95], rate: .012 }, violet: { light: [40, 85], rate: .008 },
+};
+const SHOP = [
+  { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
+  { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
+  { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
+];
+const DESIGN = [
+  { key: 'base', ko: '바닥 깔기', en: 'Drainage layer', opts: [
+    { v: 'gravel', ko: '자갈', en: 'Gravel', dk: '물이 고이지 않게 받쳐 줘요.', de: 'Keeps water from pooling.' },
+    { v: 'charcoal', ko: '자갈 + 숯', en: 'Gravel + charcoal', dk: '숯이 곰팡이를 줄여 줘요. 곰팡이를 먹는 솜뭉치는 조금 심심할지도.', de: 'Charcoal keeps mold down. Mold-eating puffs may get bored.' }] },
+  { key: 'soil', ko: '흙 고르기', en: 'Soil', opts: [
+    { v: 'forest', ko: '숲 흙', en: 'Forest soil', dk: '숨은 씨앗이 섞여 있을지도 몰라요. 곰팡이는 조금 잘 생겨요.', de: 'May hide surprise seeds. A bit more mold.' },
+    { v: 'potting', ko: '고운 상토', en: 'Potting mix', dk: '양분이 넉넉해서 식물이 빨리 자라요.', de: 'Rich in nutrients; plants grow faster.' }] },
+  { key: 'moss', ko: '이끼 깔기', en: 'Moss', opts: [
+    { v: 'moss_silk', ko: '비단이끼', en: 'Velvet moss', dk: '낮고 폭신하게 깔려 촉촉함을 지켜요. 밝은 그늘을 좋아해요.', de: 'Soft, low carpet. Likes bright shade.' },
+    { v: 'moss_pine', ko: '솔이끼', en: 'Haircap moss', dk: '작은 소나무 숲 같아요. 햇빛을 좋아해요.', de: 'Like a tiny pine forest. Loves sun.' }] },
+];
+const CURTAIN = [{ ko: '활짝', en: 'Open', L: 95 }, { ko: '레이스', en: 'Lace', L: 70 }, { ko: '닫힘', en: 'Closed', L: 38 }];
+
+// ================= state =================
+function newState() {
+  return { v: 1, phase: 'design', design: {}, step: 0, created: Date.now(), lastReal: Date.now(), jh: 0, coins: 0, curtain: 1, vent: 0, vents: 0,
+    H: 70, M: 0, N: 60, litter: 0, fog: new Array(FW * FH).fill(0), plants: [], sp: [], mush: [], mold: [], dex: {}, log: [], br: {}, flags: {},
+    intro: { pause: null }, wipe: { day: '', n: 0 }, checkDay: '' };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { S = null; }
+if (!S || S.v !== 1) S = newState();
+let saveT = 0;
+function save(now) { if (now && now - saveT < 1500) return; saveT = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) { } }
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const jarDay = () => Math.floor(S.jh / 24) + 1;
+function log(ko, en) { S.log.unshift({ d: jarDay(), ts: Date.now(), ko, en }); if (S.log.length > 120) S.log.length = 120; }
+function soilTop() { return JY1 - GRAVEL - (S.design.base === 'charcoal' ? CHAR : 0) - SOIL; }
+const fogAvg = () => S.fog.reduce((a, b) => a + b, 0) / S.fog.length;
+const count = (k, baby) => S.sp.filter(s => s.k === k && (baby == null || s.baby === baby)).length;
+const hasPlant = id => S.plants.some(p => p.id === id);
+
+// ================= discovery =================
+let catchingUp = null;    // array while computing time away
+const cardQ = [];
+function discover(id) {
+  if (S.dex[id] || !DEXI[id]) return false;
+  S.dex[id] = { d: jarDay(), ts: Date.now() };
+  S.coins += 5;
+  if (catchingUp) catchingUp.push(id); else { cardQ.push(id); showNextCard(); }
+  log('도감에 새로 기록: ' + DEXI[id].ko, 'New in the guide: ' + DEXI[id].en);
+  return true;
+}
+
+// ================= simulation: one jar hour =================
+function hourOf(ts) { return new Date(ts).getHours(); }
+function lightAt(ts) {
+  const h = hourOf(ts);
+  const sun = h >= 7 && h < 18 ? 1 : (h === 6 || h === 18 || h === 19) ? .5 : 0;
+  const base = CURTAIN[S.curtain].L;
+  return Math.max(6, base * sun * (1 - fogAvg() * .35));
+}
+function addFog(a) { for (let i = 0; i < S.fog.length; i++) S.fog[i] = clamp(S.fog[i] + a * rnd(.5, 1.5), 0, 1); }
+function fit(v, [a, b], soft) { return v >= a && v <= b ? 1 : Math.max(.1, 1 - (v < a ? a - v : v - b) / soft); }
+function freeX() {
+  const used = S.plants.filter(p => !p.id.startsWith('moss')).map(p => p.x).concat(S.mush.map(m => m.x));
+  const slots = [100, 140, 180, 220, 260, 300].filter(x => used.every(u => Math.abs(u - x) > 30));
+  return slots.length ? slots[(Math.random() * slots.length) | 0] : rnd(100, 300);
+}
+function addPlant(id, g) { const p = { id, x: id.startsWith('moss') ? 0 : freeX(), g: g || .15, hp: 1 }; S.plants.push(p); layoutMoss(); return p; }
+function layoutMoss() { const m = S.plants.filter(p => p.id.startsWith('moss')); m.forEach((p, i) => p.x = i); }
+function addSpirit(k, o = {}) { const s = { k, baby: !!o.baby, v: o.v || '', gen: o.gen || 1, age: 0, x: o.x != null ? o.x : rnd(96, 304) }; S.sp.push(s); return s; }
+function syncMold() {
+  const want = Math.min(10, Math.floor(S.M / 8));
+  while (S.mold.length < want) S.mold.push({ x: rnd(90, 310), r: rnd(3, 6) });
+  while (S.mold.length > want) S.mold.splice((Math.random() * S.mold.length) | 0, 1);
+}
+function tick(ts) {
+  const live = S.phase === 'live', h = hourOf(ts);
+  const L = lightAt(ts), vent = S.vent > 0;
+  const charF = S.design.base === 'charcoal' ? .45 : 1, soilF = S.design.soil === 'forest' ? 1.25 : 1;
+  // humidity
+  const target = 86 + (L > 85 ? 5 : 0);
+  S.H += (target - S.H) * .05;
+  if (vent) { S.H -= 4; S.vent--; }
+  S.H = clamp(S.H, 30, 98);
+  // fog on the glass
+  if (vent) S.fog = S.fog.map(f => f * .8);
+  else {
+    if (S.H > 74) addFog(.004 * (S.H - 74) / 10 * (h >= 4 && h < 9 ? 6 : 1) * (L > 85 ? 1.6 : 1));
+    if (h >= 12 && h < 17) S.fog = S.fog.map(f => Math.max(0, f - .012));
+  }
+  // mold
+  const dewA = count('dew', false), dewB = count('dew', true);
+  let dM = Math.max(0, S.H - 84) * .05 * charF * soilF - dewA * .12 - dewB * .05 - (vent ? .8 : 0);
+  if (live && S.H > 80 && Math.random() < .015 * charF * soilF) dM += 5;
+  S.M = clamp(S.M + dM, 0, 100);
+  syncMold();
+  // leaves and nutrients
+  S.plants.forEach(p => { S.litter += (p.id.startsWith('moss') ? .0012 : .003) * p.g; });
+  const eat = Math.min(S.litter, count('pebble', false) * .015 + count('pebble', true) * .006);
+  S.litter -= eat;
+  S.N += count('root', false) * .04 + count('root', true) * .015 + eat * 4 + (S.design.soil === 'potting' ? .01 : 0);
+  // plants
+  S.plants.forEach(p => {
+    const d = PLANT[p.id]; const lf = fit(L, d.light, 40), hf = fit(S.H, [58, 96], 25), nf = S.N > 10 ? 1 : .4;
+    const rate = d.rate * (L > 10 ? lf : 0) * hf * nf * (S.design.soil === 'potting' ? 1.2 : 1);
+    p.g = Math.min(1, p.g + rate * (1 - p.g * .5));
+    S.N -= rate * 6;
+    const good = (L < 10 || lf > .5) && hf > .5 && S.M < 40;
+    p.hp = clamp(p.hp + (good ? .02 : -.008), .25, 1);
+    if (p.id === 'fern' && p.g > .6) discover('m_unfurl');
+  });
+  S.N = clamp(S.N, 0, 100);
+  // sprites: grow up and have babies
+  S.sp.forEach(s => { if (s.baby && ++s.age >= 48) { s.baby = false; if (live) log(josa(nm2(s, 'ko'), '이', '가') + ' 어른이 됐어요.', nm2(s, 'en') + ' grew up.'); } });
+  if (live) for (const k of ['root', 'dew', 'pebble']) {
+    const adults = S.sp.filter(s => s.k === k && !s.baby); if (!adults.length) continue;
+    const mood = k === 'root' ? (S.N > 15 && S.H > 55 ? 1 : .3) : k === 'dew' ? (S.M > 2 ? 1 : .35) : (S.litter > .3 ? 1 : .35);
+    S.br[k] = Math.min(4, (S.br[k] || 0) + mood / 24 * (.6 + .4 * Math.min(adults.length, 2) / 2));
+    if (S.br[k] >= 4 && count(k) < 5) {
+      S.br[k] = 0;
+      const sameVar = adults.filter(a => a.v).length;
+      const varRoll = Math.random() < .07 + sameVar * .08;
+      const v = varRoll ? { dew: 'pink', pebble: 'acorn', root: 'bud' }[k] : '';
+      const gen = adults[(Math.random() * adults.length) | 0].gen + 1;
+      const b = addSpirit(k, { baby: true, v, gen, x: adults[0].x + rnd(-20, 20) });
+      log('아기 ' + josa(nm2(b, 'ko'), '이', '가') + ' 태어났어요! (' + gen + '세대)', 'A baby ' + nm2(b, 'en') + ' was born! (generation ' + gen + ')');
+      discover(k + '_baby');
+      if (v) discover({ pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[v]);
+      if (gen >= 3) discover('m_gen3');
+    }
+  }
+  // visitors
+  S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < 36);
+  if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .012 * (L < 50 ? 1.6 : 1)) {
+    const r = Math.random();
+    const id = S.M > 15 && r < .35 ? 'slime' : (S.curtain === 2 && r < .6 ? 'mush_bell' : 'mush_cap');
+    S.mush.push({ id, x: freeX(), age: 0 });
+    log(josa(DEXI[id].ko, '이', '가') + ' 찾아왔어요.', DEXI[id].en + ' came to visit.');
+    discover(id);
+  }
+  if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
+    S.flags.violet = 1; addPlant('violet', .15); log('숲 흙에서 제비꽃 싹이 텄어요!', 'A violet sprouted from the forest soil!'); discover('violet');
+  }
+  S.jh++;
+}
+function nm2(s, lang) { const id = s.v ? { pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[s.v] : s.k; const d = DEXI[id]; return lang ? d[lang] : nm(d); }
+
+// ================= first visit: fast time =================
+function introBeat(h) {
+  const st = () => soilTop();
+  switch (h) {
+    case 6: S.plants.forEach(p => { if (p.id.startsWith('moss')) p.g = .5; }); discover(S.design.moss); guide(TR('이끼가 자리를 잡고 숨을 쉬기 시작했어요.', 'The moss has settled in and started to breathe.')); break;
+    case 14: S.fog = S.fog.map(() => rnd(.75, 1)); S.intro.pause = 'wipe'; guide(TR('유리에 김이 서렸어요! 손가락으로 유리를 문질러 닦아 보세요.', 'The glass fogged up! Rub it with your finger to wipe it.')); break;
+    case 26: S.M = 12; syncMold(); guide(TR('어? 흙 위에 하얀 곰팡이가 피었어요.', 'Oh? White mold appeared on the soil.')); break;
+    case 31: addSpirit('dew', { x: S.mold[0] ? S.mold[0].x : 200 }); discover('dew'); guide(TR('이슬 솜뭉치가 곰팡이를 먹으러 왔어요! 정령을 눌러 보세요.', 'A dew puff came to eat the mold! Tap a sprite.')); break;
+    case 48: { const f = addPlant('fern', .1); f.g = .1; discover('fern'); guide(TR('흙 속 포자에서 고사리 새순이 돋았어요. 돌돌 말려 있죠?', 'A fern sprouted from spores in the soil. See the curl?')); break; }
+    case 62: S.mush.push({ id: 'mush_cap', x: freeX(), age: 0 }); discover('mush_cap'); guide(TR('촉촉한 밤사이 꼬마 갓버섯이 돋았어요.', 'A tiny cap popped up overnight.')); break;
+    case 72: if (!count('pebble')) { S.coins = Math.max(S.coins, 22); S.intro.pause = 'shop'; guide(TR('코인이 모였어요. 가게에서 조약돌 뚱이를 데려와 볼까요?', 'You have coins now. Adopt a pebble roly at the shop?')); } break;
+    case 84: S.plants.forEach(p => { if (p.id === 'fern') p.g = Math.max(p.g, .62); }); discover('m_unfurl'); guide(TR('고사리가 활짝 펼쳐졌어요.', 'The fern has unfurled.')); break;
+    case 100: goLive(); break;
+  }
+  if (h > 31 && h < 38) { S.M = Math.max(0, S.M - 2.2); syncMold(); }
+  if (h > 48 && h < 84) S.plants.forEach(p => { if (p.id === 'fern') p.g = Math.min(.62, p.g + .015); });
+  void st;
+}
+function goLive() {
+  S.phase = 'live'; S.lastReal = Date.now(); S.liveAt = Date.now(); S.day2At = Date.now() + 6 * 3600e3; S.intro.pause = null;
+  S.checkDay = dayKey(Date.now());
+  log('첫 관찰 끝. 이제 병 속 하루는 실제 2시간이에요.', 'First observation done. One jar day is now 2 real hours.');
+  guide(null); renderAll(); save();
+  const n = Object.keys(S.dex).length;
+  openSheet(`<h2>${TR('첫 관찰 기록 완료!', 'First observation complete!')}</h2>
+    <p>${TR(`도감 ${n}칸을 채웠어요.`, `You filled ${n} guide entries.`)}</p>
+    <p>${TR('이제 병 속 시간은 실제 시간과 함께 천천히 흘러요. 병 속 하루는 2시간이에요. 앱을 닫아 둬도 병은 자라요.', 'From now on the jar runs on real time: one jar day is 2 hours, even while the app is closed.')}</p>
+    <p class="note">${TR('오늘 밤이나 내일 아침에 다시 열어 보세요. 흙 속에서 뭔가 꼼지락거려요…', 'Come back tonight or tomorrow morning. Something is wriggling in the soil…')}</p>
+    <button class="big" data-close>${TR('좋아요', 'Okay')}</button>`);
+}
+function checkMilestones() {
+  const now = Date.now();
+  if (S.phase !== 'live') return;
+  if (!S.flags.day2 && now >= S.day2At) {
+    S.flags.day2 = 1;
+    addPlant('sorrel', .3);
+    const r = S.sp.find(s => s.k === 'root' && !s.baby);
+    addSpirit('root', { baby: true, gen: 2, x: r ? r.x + 24 : 200 });
+    log('깜짝 발견! 흙 속에 숨어 있던 씨앗이 싹트고, 아기 뿌리 요정이 태어났어요.', 'Surprise! A hidden seed sprouted, and a baby root sprite was born.');
+    discover('sorrel'); discover('root_baby');
+  }
+  if (!S.flags.jar2 && now >= S.liveAt + 44 * 3600e3) {
+    S.flags.jar2 = 1; log('새 병이 열렸어요: 화사한 꽃밭', 'A new jar unlocked: Flower Meadow');
+    toastSheet(TR('새 병이 열렸어요!', 'A new jar unlocked!'), TR('화사한 꽃밭 병을 선반에 올려 두었어요. 다음 업데이트에서 직접 꾸밀 수 있어요.', 'The Flower Meadow jar is on your shelf. You can design it in the next update.'));
+  }
+  const dk = dayKey(now);
+  if (S.checkDay !== dk) { S.checkDay = dk; S.coins += 3; log('오늘도 들러 줘서 고마워요. 코인 3개', 'Thanks for visiting today. +3 coins'); }
+  const h = hourOf(now);
+  if (h >= 21 || h < 5) discover('m_night');
+  if (h >= 5 && h < 10 && fogAvg() > .2) discover('m_morning');
+}
+const DIARY = [
+  [s => count('dew') > 0, '솜뭉치들이 이끼 위에서 술래잡기를 했어요.', 'The puffs played tag on the moss.'],
+  [s => count('pebble') > 0, '뚱이가 낙엽 한 장을 다 먹고 낮잠을 자요.', 'The roly finished a whole leaf and took a nap.'],
+  [s => count('root') > 0, '뿌리 요정이 흙 속에 새 길을 냈어요.', 'The root sprite dug a new tunnel.'],
+  [s => fogAvg() > .3, '유리에 이슬이 송송 맺혔어요.', 'Dew beaded on the glass.'],
+  [s => S.M > 20, '곰팡이가 조금 늘었어요. 환기를 하거나 솜뭉치를 데려오면 좋아요.', 'Mold is spreading. Air the jar or bring a dew puff.'],
+  [s => hasPlant('sorrel'), '괭이밥이 해를 따라 고개를 돌렸어요.', 'The sorrel turned to follow the sun.'],
+  [s => true, '병 속이 조용하고 평화로워요.', 'All is calm and peaceful in the jar.'],
+];
+function catchUp() {
+  if (S.phase !== 'live') return;
+  const now = Date.now(); let n = Math.floor((now - S.lastReal) / HOUR_MS);
+  if (n <= 0) return;
+  const away = now - S.lastReal, before = { births: S.sp.length, M: S.M };
+  const big = n >= 3;
+  if (big) catchingUp = [];
+  n = Math.min(n, 24 * 60);
+  for (let i = 0; i < n; i++) { tick(S.lastReal + HOUR_MS); S.lastReal += HOUR_MS; }
+  if (now - S.lastReal > 24 * 60 * HOUR_MS) S.lastReal = now;
+  if (big) {
+    const found = catchingUp; catchingUp = null;
+    const opts = DIARY.filter(d => d[0]()); const dl = opts[(Math.random() * Math.min(opts.length, 3)) | 0];
+    log(dl[1], dl[2]);
+    const born = S.sp.length - before.births;
+    openSheet(`<h2>${TR('자리를 비운 동안', 'While you were away')}</h2>
+      <p class="muted">${fmtAway(away)} · ${TR('병 속 ' + Math.round(n / 24 * 10) / 10 + '일', Math.round(n / 24 * 10) / 10 + ' jar days')}</p>
+      <p class="note">${esc(TR(dl[1], dl[2]))}</p>
+      ${born > 0 ? `<p>🐣 ${TR('아기 정령 ' + born + '마리가 태어났어요.', born + ' baby sprite(s) born.')}</p>` : ''}
+      ${S.M > before.M + 8 ? `<p>⚠️ ${TR('곰팡이가 늘었어요. 환기하거나 곰팡이를 눌러 치워 주세요.', 'Mold grew. Air the jar or tap mold to clear it.')}</p>` : ''}
+      ${found.length ? `<p><b>${TR('새로 발견', 'New discoveries')}</b></p><div class="grid">${found.map(id => dexCardHTML(id)).join('')}</div>` : ''}
+      <button class="big" data-close>${TR('병 들여다보기', 'Look at the jar')}</button>`, null, () => drawThumbs());
+  }
+}
+function fmtAway(ms) {
+  const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (LANG === 'en') return d ? d + 'd ' + (h % 24) + 'h' : h ? h + 'h ' + (m % 60) + 'm' : m + ' min';
+  return d ? d + '일 ' + (h % 24) + '시간' : h ? h + '시간 ' + (m % 60) + '분' : m + '분';
+}
+
+// ================= drawing helpers =================
+function ell(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot, 0, Math.PI * 2); }
+function face(c, x, y, s = 1, sleep = false) {
+  c.fillStyle = '#3a2f2a';
+  if (sleep) { c.strokeStyle = '#3a2f2a'; c.lineWidth = 1.1 * s; for (const d of [-1, 1]) { c.beginPath(); c.arc(x + d * 3.4 * s, y - .5 * s, 1.5 * s, .15 * Math.PI, .85 * Math.PI); c.stroke(); } }
+  else for (const d of [-1, 1]) { ell(c, x + d * 3.4 * s, y, 1.4 * s, 1.7 * s); c.fill(); }
+  if (!sleep) { c.fillStyle = '#fff'; for (const d of [-1, 1]) { ell(c, x + d * 3.4 * s + .5 * s, y - .6 * s, .5 * s, .5 * s); c.fill(); } }
+  c.fillStyle = 'rgba(240,130,140,.45)'; for (const d of [-1, 1]) { ell(c, x + d * 6.2 * s, y + 2.4 * s, 2 * s, 1.2 * s); c.fill(); }
+  c.strokeStyle = '#3a2f2a'; c.lineWidth = .9 * s; c.beginPath(); c.arc(x, y + 1.6 * s, 1.1 * s, .15 * Math.PI, .85 * Math.PI); c.stroke();
+}
+function leaf(c, x, y, len, w, ang, col) { c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(len * .5, -w, len, 0); c.quadraticCurveTo(len * .5, w, 0, 0); c.fill(); c.restore(); }
+function heart(c, x, y, s, ang, col) { c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-s * .2, -s * .5, -s * 1.1, -s * .55, -s * .55, -s * 1.05); c.bezierCurveTo(-s * .3, -s * 1.3, 0, -s * 1.05, 0, -s * .85); c.bezierCurveTo(0, -s * 1.05, s * .3, -s * 1.3, s * .55, -s * 1.05); c.bezierCurveTo(s * 1.1, -s * .55, s * .2, -s * .5, 0, 0); c.fill(); c.restore(); }
+// ---- sprites: centered at (0,0) ----
+function drawRoot(c, o) {
+  const s = o.baby ? .68 : 1; c.save(); c.scale(s, s);
+  c.strokeStyle = '#6f9c4c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -10); c.lineTo(0, -15); c.stroke();
+  if (o.v === 'bud') { c.fillStyle = '#f29bb5'; ell(c, 0, -19, 4, 5.5); c.fill(); c.fillStyle = '#7cb15a'; leaf(c, 0, -15, 6, 2.5, -2.4, '#7cb15a'); leaf(c, 0, -15, 6, 2.5, -.7, '#7cb15a'); }
+  else { leaf(c, 0, -15, 9, 3.6, -2.5, '#7cb15a'); leaf(c, 0, -15, 9, 3.6, -.64, '#8cc56a'); }
+  c.fillStyle = '#f3dcb8'; ell(c, 0, 0, 11, 10.5); c.fill(); c.strokeStyle = '#c9a77a'; c.lineWidth = 1.2; c.stroke();
+  face(c, 0, 1, 1, o.sleep); c.restore();
+}
+function drawDew(c, o) {
+  const s = o.baby ? .65 : 1; c.save(); c.scale(s, s);
+  const col = o.v === 'pink' ? '#ffd0e2' : '#ffffff';
+  c.strokeStyle = o.v === 'pink' ? 'rgba(255,180,210,.95)' : 'rgba(255,255,255,.95)'; c.lineWidth = 1.1;
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + (o.t || 0) * .2; c.beginPath(); c.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); c.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); c.stroke(); c.fillStyle = col; ell(c, Math.cos(a) * 14, Math.sin(a) * 14, 1.4, 1.4); c.fill(); }
+  c.fillStyle = col; ell(c, 0, 0, 9.5, 9); c.fill(); c.strokeStyle = 'rgba(200,190,170,.6)'; c.lineWidth = .8; c.stroke();
+  face(c, 0, 1, .85, o.sleep); c.restore();
+}
+function drawPebble(c, o) {
+  const s = o.baby ? .62 : 1; c.save(); c.scale(s * (o.dir || 1), s);
+  c.strokeStyle = '#6b6258'; c.lineWidth = 1.3;
+  for (let i = -2; i <= 2; i++) { const ph = Math.sin((o.t || 0) * 8 + i) * 1.5; c.beginPath(); c.moveTo(i * 4, 5); c.lineTo(i * 4 + ph, 9); c.stroke(); }
+  c.fillStyle = '#b4ada2'; c.beginPath(); c.ellipse(0, 4, 15, 11, 0, Math.PI, 0); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(90,80,70,.5)'; c.lineWidth = 1; for (const x of [-7, 0, 7]) { c.beginPath(); c.moveTo(x, 4); c.quadraticCurveTo(x + 1, -3, x, -6); c.stroke(); }
+  if (o.v === 'acorn') { c.fillStyle = '#b6824a'; ell(c, -1, -5, 10, 7); c.fill(); c.fillStyle = '#7a5530'; c.beginPath(); c.ellipse(-1, -8, 11, 5, 0, Math.PI, 0); c.fill(); c.strokeStyle = '#5b3d22'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-1, -13); c.lineTo(1, -16); c.stroke(); }
+  else { c.fillStyle = '#d6d0c6'; ell(c, -1, -6, 9, 6.5, -.15); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; ell(c, -4, -8.5, 3, 1.6, -.3); c.fill(); }
+  c.fillStyle = '#cfc8bc'; ell(c, 12, 1.5, 6, 5); c.fill();
+  c.save(); c.translate(13, 1.5); face(c, 0, 0, .55, o.sleep); c.restore();
+  c.restore();
+}
+// ---- plants: anchored at bottom center ----
+function plantCol(hp, a, b) { return hp > .55 ? a : b; }
+function drawFern(c, o) {
+  const g = o.g, hp = o.hp ?? 1, col = plantCol(hp, '#5e9b46', '#a39a5a');
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1.6;
+  if (g < .3) {
+    for (const [dx, hh] of [[-4, 12], [3, 16]]) { const H = hh * (.6 + g * 2); c.beginPath(); c.moveTo(dx, 0); c.quadraticCurveTo(dx + 2, -H * .6, dx, -H); c.stroke(); c.beginPath(); for (let a = 0; a < 9; a += .3) { const r = 4.5 - a * .45; c.lineTo(dx + Math.cos(a + Math.PI) * r + 4, -H + Math.sin(a + Math.PI) * r); } c.stroke(); }
+    return;
+  }
+  const n = 2 + Math.round(g * 4), len = 16 + 54 * g;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - (n - 1) / 2) * .42, bend = (i - (n - 1) / 2) * .25;
+    const ex = Math.cos(a) * len, ey = Math.sin(a) * len * (.95 - Math.abs(bend) * .2), cx = ex * .3, cy = ey * .8;
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(cx, cy, ex, ey); c.stroke();
+    const m = 7;
+    for (let j = 1; j < m; j++) {
+      const t = j / m, x = 2 * (1 - t) * t * cx + t * t * ex, y = 2 * (1 - t) * t * cy + t * t * ey;
+      const tx = 2 * (1 - t) * cx + 2 * t * (ex - cx), ty = 2 * (1 - t) * cy + 2 * t * (ey - cy), ang = Math.atan2(ty, tx);
+      const L = (1 - t * .7) * 9 * (.6 + g * .5);
+      if (g < .6 && t > .75) continue;
+      leaf(c, x, y, L, 2.6, ang - 1.1, col); leaf(c, x, y, L, 2.6, ang + 1.1, col);
+    }
+    if (g < .6) { c.beginPath(); for (let k = 0; k < 7; k += .3) { const r = 4 - k * .5; c.lineTo(ex + Math.cos(a + k) * r, ey + Math.sin(a + k) * r); } c.stroke(); }
+  }
+}
+function drawFittonia(c, o) {
+  const g = o.g, s = .5 + g * .7, hp = o.hp ?? 1;
+  const lv = [[-9, -6, -2.4], [9, -6, -.7], [-5, -15, -2], [6, -15, -1.1], [0, -22, -1.57]].slice(0, 2 + Math.round(g * 3));
+  c.strokeStyle = '#4c7a46'; c.lineWidth = 1.3; lv.forEach(([x, y]) => { c.beginPath(); c.moveTo(0, 0); c.lineTo(x * s * .6, y * s * .6); c.stroke(); });
+  lv.forEach(([x, y, a]) => {
+    const droop = hp < .55 ? .5 : 0;
+    c.save(); c.translate(x * s * .6, y * s * .6); c.rotate(a + droop);
+    c.fillStyle = plantCol(hp, '#3f7a48', '#7d8a4a'); ell(c, 7 * s, 0, 8 * s, 5.2 * s); c.fill();
+    c.strokeStyle = '#f6e6ee'; c.lineWidth = .8; c.beginPath(); c.moveTo(0, 0); c.lineTo(14 * s, 0);
+    for (const k of [4, 8, 11]) { c.moveTo(k * s, 0); c.lineTo((k + 2.5) * s, -3.5 * s); c.moveTo(k * s, 0); c.lineTo((k + 2.5) * s, 3.5 * s); }
+    c.stroke(); c.restore();
+  });
+}
+function drawSorrel(c, o) {
+  const g = o.g, s = .6 + g * .6, col = plantCol(o.hp ?? 1, '#8cc56a', '#b8b070');
+  [[-8, 18], [2, 26], [10, 15]].slice(0, 1 + Math.round(g * 2)).forEach(([dx, hh], i) => {
+    const H = hh * s; c.strokeStyle = '#9b7a5a'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(dx * .3, -H * .6, dx, -H); c.stroke();
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.094 - 1.57;
+      if (o.night) heart(c, dx, -H, 5 * s, a * .3 + Math.PI, col); else heart(c, dx, -H, 5.5 * s, a + Math.PI / 2, col);
+    }
+    if (g > .7 && i === 1 && !o.night) { c.fillStyle = '#ffd84a'; for (let k = 0; k < 5; k++) { ell(c, dx + 8 + Math.cos(k * 1.256) * 2.6, -H - 8 + Math.sin(k * 1.256) * 2.6, 2, 2); c.fill(); } c.fillStyle = '#f39c2b'; ell(c, dx + 8, -H - 8, 1.3, 1.3); c.fill(); }
+  });
+}
+function drawViolet(c, o) {
+  const g = o.g, s = .6 + g * .6;
+  [[-7, -10, -.5], [6, -12, .4], [0, -17, 0]].forEach(([x, y, a]) => { c.strokeStyle = '#5e8f48'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(x * s, y * s); c.stroke(); heart(c, x * s, y * s + 6 * s, 7 * s, a + Math.PI, '#5f9a4c'); });
+  if (g > .55) { const fx = 4 * s, fy = -26 * s; c.strokeStyle = '#5e8f48'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(6, fy * .5, fx, fy); c.stroke(); c.fillStyle = '#8b6fd1'; for (let k = 0; k < 5; k++) { ell(c, fx + Math.cos(k * 1.256 - 1.57) * 3.5 * s, fy + Math.sin(k * 1.256 - 1.57) * 3.5 * s, 2.8 * s, 2.8 * s); c.fill(); } c.fillStyle = '#ffd84a'; ell(c, fx, fy, 1.4, 1.4); c.fill(); }
+}
+function drawMossTuft(c, id, w, g, hp, seed) {
+  const r = mulberry32(seed);
+  if (id === 'moss_silk') {
+    const n = Math.max(2, Math.round(w / 16));
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + .5) * w / n, hh = (5 + 9 * g) * (.75 + r() * .5), ww = w / n * .75 + 3;
+      const gr = c.createLinearGradient(0, -hh, 0, 2); gr.addColorStop(0, plantCol(hp, '#86b960', '#b3ad6a')); gr.addColorStop(1, plantCol(hp, '#4f8538', '#867c48'));
+      c.fillStyle = gr; ell(c, x, 0, ww, hh); c.fill();
+    }
+    c.fillStyle = 'rgba(210,240,170,.5)'; for (let i = 0; i < w / 3; i++) { ell(c, -w / 2 + r() * w, -r() * (4 + 7 * g), .9, .9); c.fill(); }
+  } else {
+    c.lineWidth = 1.3;
+    for (let x = -w / 2 + 2; x < w / 2; x += 3.2) {
+      const hh = (6 + 16 * g) * (.6 + r() * .6), lean = (r() - .5) * 3;
+      c.strokeStyle = plantCol(hp, r() < .5 ? '#3f7a3a' : '#4f8f43', '#8b8a4a'); c.beginPath(); c.moveTo(x, 2); c.lineTo(x + lean, -hh); c.stroke();
+      c.strokeStyle = plantCol(hp, '#7fbf5a', '#b8b070'); c.lineWidth = 1; for (let k = 0; k < 4; k++) { const a = k * 1.57 + .4; c.beginPath(); c.moveTo(x + lean, -hh); c.lineTo(x + lean + Math.cos(a) * 2.6, -hh + Math.sin(a) * 2.6); c.stroke(); } c.lineWidth = 1.3;
+    }
+  }
+}
+function drawMush(c, id, o = {}) {
+  if (id === 'mush_cap') {
+    c.fillStyle = '#f5efe2'; c.fillRect(-1.8, -11, 3.6, 11);
+    c.fillStyle = '#d59a5c'; c.beginPath(); c.ellipse(0, -11, 9, 7, 0, Math.PI, 0); c.closePath(); c.fill();
+    c.fillStyle = '#fff3df'; for (const [x, y] of [[-4, -14], [2, -16], [5, -12.5]]) { ell(c, x, y, 1.3, 1.1); c.fill(); }
+  } else if (id === 'mush_bell') {
+    c.strokeStyle = '#e9dfcf'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(2, -10, 0, -19); c.stroke();
+    c.fillStyle = '#a8744a'; c.beginPath(); c.moveTo(-5, -18); c.quadraticCurveTo(-5, -28, 0, -29); c.quadraticCurveTo(5, -28, 5, -18); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, -2, -25, 1.2, 2.5); c.fill();
+  } else if (id === 'slime') {
+    c.strokeStyle = '#f2cf3d'; c.lineWidth = 2; c.fillStyle = '#f6d84f';
+    const pts = [[-12, -2], [-5, -6], [3, -3], [10, -7], [14, -1], [-2, -1]];
+    c.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = pts[(i + 2) % pts.length]; c.moveTo(x, y); c.lineTo(a, b); }); c.stroke();
+    pts.forEach(([x, y]) => { ell(c, x, y, 2.6, 2); c.fill(); });
+  }
+}
+function drawMoldSpot(c, x, y, r) {
+  c.fillStyle = 'rgba(250,250,245,.85)';
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; ell(c, x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .3, r * .55, r * .4); c.fill(); }
+  c.strokeStyle = 'rgba(230,230,225,.9)'; c.lineWidth = .7; for (let i = 0; i < 8; i++) { const a = i * .785; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * .8); c.stroke(); }
+}
+const PLANT_DRAW = { fern: drawFern, fittonia: drawFittonia, sorrel: drawSorrel, violet: drawViolet };
+
+// ================= scene =================
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let DPR = 1;
+function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; }
+resize(); window.addEventListener('resize', resize);
+const RT = new WeakMap();   // per-sprite animation state
+const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null };
+let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH;
+const fogCtx = fogCv.getContext('2d');
+function skyCols(h) {
+  if (h >= 21 || h < 5) return ['#1d2a48', '#2c3c62'];
+  if (h < 7) return ['#f3c59b', '#c9d9ea'];
+  if (h < 17) return ['#bfe0f0', '#e6f2f2'];
+  if (h < 19) return ['#f0b27f', '#f5dcc0'];
+  return ['#5b5a86', '#e3a487'];
+}
+function jarBody(c) { const r = 30, rb = 36; c.beginPath(); c.moveTo(JX0 + r, JY0); c.lineTo(JX1 - r, JY0); c.quadraticCurveTo(JX1, JY0, JX1, JY0 + r); c.lineTo(JX1, JY1 - rb); c.quadraticCurveTo(JX1, JY1, JX1 - rb, JY1); c.lineTo(JX0 + rb, JY1); c.quadraticCurveTo(JX0, JY1, JX0, JY1 - rb); c.lineTo(JX0, JY0 + r); c.quadraticCurveTo(JX0, JY0, JX0 + r, JY0); c.closePath(); }
+function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / 650, 0, 1) : 1; }
+function drawScene(now) {
+  const c = ctx, t = now / 1000, h = new Date().getHours(), night = h >= 21 || h < 5;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // wall & window
+  c.fillStyle = '#efe4cf'; c.fillRect(0, 0, CW, CH);
+  const [s1, s2] = skyCols(h); const sg = c.createLinearGradient(0, 18, 0, 400); sg.addColorStop(0, s1); sg.addColorStop(1, s2);
+  c.fillStyle = sg; c.fillRect(34, 18, 332, 390);
+  if (night) { c.fillStyle = '#fdf5d8'; ell(c, 300, 70, 16, 16); c.fill(); c.fillStyle = s1; ell(c, 308, 64, 14, 14); c.fill(); c.fillStyle = 'rgba(255,255,230,.8)'; for (const [x, y] of [[80, 60], [140, 40], [220, 90], [110, 130], [340, 150], [60, 200]]) { ell(c, x, y, 1.2, 1.2); c.fill(); } }
+  else { c.fillStyle = 'rgba(255,255,255,.7)'; for (const [x, y, w] of [[90 + (t * 2) % 60, 70, 26], [260 - (t * 1.5) % 40, 120, 20]]) { ell(c, x, y, w, w * .35); c.fill(); ell(c, x + w * .4, y - 6, w * .5, w * .3); c.fill(); } }
+  c.strokeStyle = '#fffaf0'; c.lineWidth = 9; c.strokeRect(34, 18, 332, 390); c.lineWidth = 6; c.beginPath(); c.moveTo(200, 18); c.lineTo(200, 408); c.moveTo(34, 210); c.lineTo(366, 210); c.stroke();
+  // curtains
+  const cur = S.curtain;
+  if (cur === 1) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(30, 14, 340, 398); c.fillStyle = 'rgba(255,255,255,.5)'; for (let y = 24; y < 410; y += 14) for (let x = 40 + (y % 28 ? 7 : 0); x < 365; x += 14) { ell(c, x, y, 2, 2); c.fill(); } }
+  const cw = cur === 2 ? 172 : 34;
+  for (const side of [0, 1]) {
+    c.fillStyle = '#e4a998'; const x0 = side ? 400 - cw - 18 : 18; c.fillRect(x0, 10, cw, 410);
+    c.strokeStyle = 'rgba(160,90,80,.25)'; c.lineWidth = 2; for (let x = x0 + 8; x < x0 + cw; x += 12) { c.beginPath(); c.moveTo(x, 10); c.lineTo(x + (side ? -3 : 3), 420); c.stroke(); }
+  }
+  c.fillStyle = '#b88a5c'; c.fillRect(10, 6, 380, 7);
+  // shelf
+  c.fillStyle = '#c99d6c'; c.fillRect(0, 440, CW, 40); c.fillStyle = '#ddb684'; c.fillRect(0, 436, CW, 7); c.fillStyle = 'rgba(90,60,30,.18)'; ell(c, 200, 444, 150, 6); c.fill();
+  // jar interior
+  c.save(); jarBody(c); c.clip();
+  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(JX0, JY0, JX1 - JX0, JY1 - JY0);
+  let y = JY1; const R = mulberry32(7);
+  const fg = layerF('base', now);
+  if (fg > 0) {
+    const top = y - GRAVEL * fg; c.fillStyle = '#8f8a80'; c.fillRect(JX0, top, JX1 - JX0, y - top);
+    const cols = ['#b9b2a3', '#9d968a', '#c9c2b4', '#7f796f', '#d8d0c0'];
+    for (let i = 0; i < 70; i++) { const px = JX0 + R() * (JX1 - JX0), py = y - R() * GRAVEL, rx = 4 + R() * 5, ry = 3 + R() * 3, cl = cols[(R() * 5) | 0]; if (py - ry < top) continue; c.fillStyle = cl; ell(c, px, py, rx, ry, R() * 3); c.fill(); }
+    y = top;
+    if (S.design.base === 'charcoal') {
+      const ct = y - CHAR * fg; c.fillStyle = '#2e2a28'; c.fillRect(JX0, ct, JX1 - JX0, y - ct);
+      for (let i = 0; i < 40; i++) { const px = JX0 + R() * (JX1 - JX0), py = y - R() * CHAR * fg; c.fillStyle = R() < .5 ? '#1b1918' : '#4a4440'; c.beginPath(); c.moveTo(px, py - 3); c.lineTo(px + 4, py); c.lineTo(px + 1, py + 3); c.lineTo(px - 3, py + 1); c.fill(); }
+      y = ct;
+    }
+  }
+  const fs = layerF('soil', now);
+  if (fs > 0) {
+    const top = y - SOIL * fs, forest = S.design.soil === 'forest';
+    const gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, forest ? '#6b4a33' : '#4d3426'); gr.addColorStop(1, forest ? '#4e3424' : '#3a271c');
+    c.fillStyle = gr; c.fillRect(JX0, top, JX1 - JX0, y - top + 1);
+    for (let i = 0; i < 120; i++) { const px = JX0 + R() * (JX1 - JX0), py = top + R() * (y - top); c.fillStyle = R() < .5 ? 'rgba(255,230,200,.12)' : 'rgba(0,0,0,.15)'; ell(c, px, py, 1 + R() * 1.5, 1 + R()); c.fill(); }
+    if (forest) { c.strokeStyle = '#8a6a48'; c.lineWidth = 1.4; for (let i = 0; i < 10; i++) { const px = JX0 + 10 + R() * (JX1 - JX0 - 20), py = top + 6 + R() * (y - top - 10); c.beginPath(); c.moveTo(px, py); c.lineTo(px + 6 + R() * 6, py + (R() - .5) * 4); c.stroke(); } }
+    // root tunnels from sprites
+    c.strokeStyle = 'rgba(30,18,10,.35)'; c.lineWidth = 3;
+  }
+  const st = soilTop(), sy = st;
+  // root sprites in the soil
+  S.sp.forEach(s => {
+    if (s.k !== 'root' || fs < 1) return;
+    let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, hop: 0 }; RT.set(s, r); }
+    const peek = Math.max(0, Math.sin(t * .5 + r.ph)) ** 3, yy = sy + 32 - peek * 12 - r.hop;
+    c.fillStyle = 'rgba(30,18,10,.55)'; ell(c, s.x, yy + 1, 19 * (s.baby ? .7 : 1), 18 * (s.baby ? .7 : 1)); c.fill();
+    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t }); c.restore();
+    r.px = s.x; r.py = yy;
+  });
+  // litter, mold
+  const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) leaf(c, 80 + LR() * 240, sy - 1, 7, 3, LR() * 3, ['#b5793d', '#c99a4a', '#9a6a3a'][i % 3]);
+  S.mold.forEach(m => drawMoldSpot(c, m.x, sy - 3, m.r * 1.3));
+  // plants
+  S.plants.forEach(p => { if (p.id.startsWith('moss')) return; c.save(); c.translate(p.x, sy); c.scale(SPR, SPR); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); });
+  const fm = layerF('moss', now), mosses = S.plants.filter(p => p.id.startsWith('moss'));
+  if (fm > 0) {
+    const ids = mosses.length ? mosses : [{ id: S.design.moss, g: .25, hp: 1 }];
+    const span = (JX1 - JX0 - 8) / ids.length;
+    ids.forEach((p, i) => { c.save(); c.translate(JX0 + 4 + span * (i + .5), sy + 2); c.scale(1.2, 1.25 * fm); drawMossTuft(c, p.id, span / 1.2, p.g, p.hp, 11 + i); c.restore(); });
+  }
+  S.mush.forEach(m => { c.save(); c.translate(m.x, sy - 2); c.scale(SPR, SPR); drawMush(c, m.id); c.restore(); });
+  // dew puffs & rolies
+  S.sp.forEach(s => {
+    if (s.k === 'root') return;
+    let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, vx: (Math.random() < .5 ? -1 : 1) * rnd(6, 14), hop: 0 }; RT.set(s, r); }
+    const dt = 1 / 60; if (!night) { s.x += r.vx * dt * (s.k === 'pebble' ? .5 : 1); if (s.x < JX0 + 22 || s.x > JX1 - 22) { r.vx *= -1; s.x = clamp(s.x, JX0 + 22, JX1 - 22); } if (Math.random() < .002) r.vx *= -1; }
+    let yy;
+    if (s.k === 'dew') yy = sy - 24 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 16)) - r.hop;
+    else yy = sy - 12 - r.hop;
+    r.hop *= .9;
+    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore();
+    r.px = s.x; r.py = yy;
+  });
+  // fog on glass
+  const img = fogCtx.createImageData(FW, FH);
+  for (let i = 0; i < FW * FH; i++) { img.data[i * 4] = 238; img.data[i * 4 + 1] = 243; img.data[i * 4 + 2] = 244; img.data[i * 4 + 3] = Math.round(S.fog[i] * 205); }
+  fogCtx.putImageData(img, 0, 0);
+  c.imageSmoothingEnabled = true; c.drawImage(fogCv, JX0 - 14, JY0 - 14, JX1 - JX0 + 28, JY1 - JY0 + 28);
+  const DR = mulberry32(5); c.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i = 0; i < 90; i++) { const px = JX0 + DR() * (JX1 - JX0), py = JY0 + DR() * (JY1 - JY0), ci = Math.min(FW - 1, ((px - JX0) / (JX1 - JX0) * FW) | 0) + Math.min(FH - 1, ((py - JY0) / (JY1 - JY0) * FH) | 0) * FW; if (S.fog[ci] > .35) { ell(c, px, py, 1.2 + DR() * 1.6, 1.2 + DR() * 1.8); c.fill(); } }
+  c.restore();
+  // glass
+  c.save(); jarBody(c);
+  c.fillStyle = 'rgba(255,255,255,.06)'; c.fill(); c.strokeStyle = 'rgba(110,135,135,.6)'; c.lineWidth = 3; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(JX0 + 17, JY0 + 40); c.lineTo(JX0 + 17, JY1 - 60); c.stroke();
+  c.lineWidth = 3; c.beginPath(); c.moveTo(JX1 - 16, JY0 + 60); c.lineTo(JX1 - 16, JY0 + 120); c.stroke();
+  c.restore();
+  // neck + lid
+  c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(96, JY0 - 20, 208, 22); c.strokeStyle = 'rgba(110,135,135,.6)'; c.lineWidth = 3; c.strokeRect(96, JY0 - 20, 208, 22);
+  if (S.phase !== 'design' || fx.lidT) {
+    const drop = fx.lidT ? clamp((now - fx.lidT) / 700, 0, 1) : 1;
+    const open = S.vent > 0 || now - fx.liftT < 1600;
+    c.save(); c.translate(0, -60 * (1 - drop)); if (open) { c.translate(110, JY0 - 30); c.rotate(-.28); c.translate(-110, -(JY0 - 30) + -22); }
+    c.fillStyle = '#c99a63'; c.beginPath(); c.roundRect ? c.roundRect(90, JY0 - 38, 220, 22, 6) : c.rect(90, JY0 - 38, 220, 22); c.fill();
+    c.fillStyle = '#b5854f'; for (let x = 100; x < 305; x += 12) { ell(c, x, JY0 - 27, 1.4, 1.4); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(96, JY0 - 35, 200, 3);
+    c.restore();
+  }
+  if (night) { c.fillStyle = 'rgba(16,24,52,.38)'; c.fillRect(0, 0, CW, CH); c.fillStyle = 'rgba(255,250,215,.07)'; ell(c, 280, 180, 140, 220); c.fill(); }
+  else if (S.curtain === 2) { c.fillStyle = 'rgba(70,45,35,.10)'; c.fillRect(0, 0, CW, CH); }
+}
+function drawSprite(c, id, o = {}) {
+  const im = IMGS[id] || (o.baby && IMGS[id + '_baby']);
+  if (im && im.complete && im.naturalWidth) { const s = (o.baby ? .65 : 1) * 40; c.drawImage(im, -s / 2, -s / 2, s, s); return; }
+  if (id === 'root') drawRoot(c, o); else if (id === 'dew') drawDew(c, o); else if (id === 'pebble') drawPebble(c, o);
+  else if (PLANT_DRAW[id]) PLANT_DRAW[id](c, o);
+}
+// ---- icons for the guide, shop and cards ----
+function drawIcon(cvs, id, found = true) {
+  const c = cvs.getContext('2d'), S0 = cvs.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S0, S0);
+  const k = S0 / 64; c.setTransform(k, 0, 0, k, 0, 0);
+  c.fillStyle = found ? '#f1ead9' : '#e8e1d0'; ell(c, 32, 32, 30, 30); c.fill();
+  const d = DEXI[id];
+  const base = { v: '', baby: false, g: 1, hp: 1, t: 0 };
+  c.save();
+  if (!d) { /* shopkeeper */ c.translate(32, 36); c.fillStyle = '#7da35d'; ell(c, 0, 18, 16, 12); c.fill(); c.fillStyle = '#f3dcb8'; ell(c, 0, 0, 12, 12); c.fill(); c.fillStyle = '#d78b55'; c.beginPath(); c.ellipse(0, -8, 15, 5, 0, Math.PI, 0); c.fill(); ell(c, 0, -10, 8, 6); c.fill(); face(c, 0, 1, 1); c.restore(); return; }
+  if (d.cat === 'spirit') {
+    const k2 = id.split('_')[0], v = { dew_pink: 'pink', pebble_acorn: 'acorn', root_bud: 'bud' }[id] || '';
+    c.translate(32, 36); c.scale(1.35, 1.35); drawSprite(c, k2, { ...base, v, baby: id.endsWith('_baby') });
+  } else if (d.cat === 'plant') {
+    c.translate(32, 54);
+    if (id.startsWith('moss')) { c.scale(1.2, 1.2); drawMossTuft(c, id, 38, 1, 1, 4); } else { const sc = id === 'fern' ? .55 : 1.1; c.scale(sc, sc); drawSprite(c, id, base); }
+  } else if (d.cat === 'guest') { c.translate(32, 50); c.scale(1.5, 1.5); drawMush(c, id); }
+  else {
+    if (id === 'm_fog') { c.fillStyle = '#cfe0e4'; c.fillRect(14, 14, 36, 38); c.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y] of [[20, 22], [30, 30], [42, 20], [24, 42], [40, 44], [34, 18]]) { ell(c, x, y, 2.2, 2.6); c.fill(); } }
+    else if (id === 'm_unfurl') { c.translate(32, 56); c.scale(.6, .6); drawFern(c, { g: .9, hp: 1 }); }
+    else if (id === 'm_morning') { c.fillStyle = '#f7c76a'; ell(c, 32, 30, 11, 11); c.fill(); c.fillStyle = '#9fd0e6'; c.beginPath(); c.moveTo(44, 38); c.quadraticCurveTo(52, 50, 44, 54); c.quadraticCurveTo(36, 50, 44, 38); c.fill(); }
+    else if (id === 'm_night') { c.fillStyle = '#2c3c62'; ell(c, 32, 32, 26, 26); c.fill(); c.fillStyle = '#fdf5d8'; ell(c, 26, 26, 9, 9); c.fill(); c.fillStyle = '#2c3c62'; ell(c, 31, 22, 8, 8); c.fill(); c.translate(32, 54); drawMossTuft(c, 'moss_silk', 34, .6, 1, 2); }
+    else if (id === 'm_gen3') { [[18, 40, true], [32, 36, false], [46, 40, true]].forEach(([x, y, b]) => { c.save(); c.translate(x, y); drawDew(c, { baby: b }); c.restore(); }); }
+  }
+  c.restore();
+  if (!found) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#7a7160'; c.fillRect(0, 0, S0, S0); c.globalCompositeOperation = 'source-over'; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#e8e1d0'; ell(c, 32, 32, 30, 30); c.globalCompositeOperation = 'destination-over'; c.fill(); c.globalCompositeOperation = 'source-over'; }
+}
+function drawThumbs() { document.querySelectorAll('canvas[data-icon]').forEach(el => drawIcon(el, el.dataset.icon, el.dataset.found !== '0')); }
+
+// ================= input on the jar =================
+function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; }
+let wiping = false, wipeStart = 0;
+cv.addEventListener('pointerdown', e => {
+  if (S.phase === 'design') return;
+  const [x, y] = toCanvas(e);
+  // sprite tap
+  for (const s of S.sp) { const r = RT.get(s); if (r && Math.hypot(r.px - x, r.py - y) < (s.baby ? 20 : 27)) { r.hop = 14; say(nm2(s) + (s.baby ? TR(' (아기)', ' (baby)') : ''), r.px, r.py - 22); return; } }
+  const sy = soilTop();
+  for (let i = 0; i < S.mold.length; i++) { const m = S.mold[i]; if (Math.hypot(m.x - x, sy - 3 - y) < 16) { S.mold.splice(i, 1); S.M = Math.max(0, S.M - 8); S.coins += 1; say(TR('곰팡이 치움 +1', 'Mold cleared +1'), m.x, sy - 20); renderAll(); save(); return; } }
+  for (const m of S.mush) { if (Math.hypot(m.x - x, sy - 18 - y) < 20) { say(nm(DEXI[m.id]), m.x, sy - 34); return; } }
+  for (const p of S.plants) { if (!p.id.startsWith('moss') && Math.hypot(p.x - x, sy - 28 - y) < 28) { say(nm(DEXI[p.id]), p.x, sy - 50); return; } }
+  wiping = true; wipeStart = fogAvg(); cv.setPointerCapture(e.pointerId); wipeAt(x, y);
+});
+cv.addEventListener('pointermove', e => { if (wiping) { const [x, y] = toCanvas(e); wipeAt(x, y); } });
+const endWipe = () => {
+  if (!wiping) return; wiping = false;
+  const a = fogAvg();
+  if (S.phase === 'intro' && S.intro.pause === 'wipe' && a < .3) { S.intro.pause = null; S.coins += 10; discover('m_fog'); guide(TR('반짝! 결로를 닦으면 코인을 받아요. 아침마다 김이 서리니 자주 닦아 주세요.', 'Sparkle! Wiping fog earns coins. It fogs up every morning.')); }
+  else if (S.phase === 'live' && wipeStart > .3 && a < .15) {
+    const dk = dayKey(Date.now()); if (S.wipe.day !== dk) S.wipe = { day: dk, n: 0 };
+    if (S.wipe.n < 4) { S.wipe.n++; S.coins += 2; say(TR('반짝! +2', 'Sparkle! +2'), 200, 200); discover('m_fog'); }
+  }
+  renderAll(); save();
+};
+cv.addEventListener('pointerup', endWipe); cv.addEventListener('pointercancel', endWipe);
+function wipeAt(x, y) {
+  const cx = (x - JX0) / (JX1 - JX0) * FW - .5, cy = (y - JY0) / (JY1 - JY0) * FH - .5;
+  for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) { const d = Math.hypot(i - cx, (j - cy) * .85); if (d < 1.5) S.fog[j * FW + i] = Math.max(0, S.fog[j * FW + i] - .45 * (1 - d / 1.5)); }
+}
+let bubbleT = 0;
+function say(text, x, y) {
+  const b = $('#bubble'), r = cv.getBoundingClientRect(), k = r.width / CW;
+  b.textContent = text; b.style.left = clamp(x * k, 50, r.width - 50) + 'px'; b.style.top = Math.max(16, y * k) + 'px'; b.hidden = false;
+  clearTimeout(bubbleT); bubbleT = setTimeout(() => b.hidden = true, 1600);
+}
+
+// ================= UI =================
+function guide(text) { const g = $('#guide'); if (!text) { g.hidden = true; S.guide = null; return; } S.guide = text; g.textContent = text; g.hidden = false; }
+function renderHeader() {
+  $('#title').textContent = TR('병 속 정원', 'Jar Garden'); document.title = TR('병 속 정원', 'Jar Garden'); document.documentElement.lang = LANG;
+  $('#sub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : TR('숲속 이끼 병 · ' + jarDay() + '일째', 'Mossy Forest Jar · day ' + jarDay());
+  $('#coins').textContent = '🪙 ' + S.coins;
+  $('#btnLang').textContent = LANG === 'en' ? '한' : 'EN';
+  $('#btnTerms').textContent = TR('이용 안내', 'Terms of use');
+}
+function renderGauges() {
+  const el = $('#gauges');
+  if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
+  const L = Math.round(lightAt(Date.now()));
+  const g = [[TR('습도', 'Humid'), S.H, [65, 92], Math.round(S.H) + '%'], [TR('빛', 'Light'), L, [40, 80], L < 10 ? TR('밤', 'night') : L + ''], [TR('곰팡이', 'Mold'), S.M, [0, 15], Math.round(S.M) + ''], [TR('양분', 'Food'), S.N, [30, 90], Math.round(S.N) + '']];
+  el.innerHTML = g.map(([n, v, [a, b], txt]) => `<div class="gauge"><div class="top">${n}<b>${txt}</b></div><div class="bar"><div class="band" style="left:${a}%;width:${b - a}%"></div><div class="fill" style="left:${clamp(v, 1, 99)}%"></div></div></div>`).join('');
+}
+function renderActions() {
+  const el = $('#actions');
+  if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
+  const nDex = Object.keys(S.dex).length;
+  const acts = [['curtain', '🪟', TR('커튼', 'Curtain') + '<br><small>' + nm(CURTAIN[S.curtain]) + '</small>'], ['vent', '🌬️', TR('환기', 'Air out')], ['shop', '🌱', TR('가게', 'Shop')], ['dex', '📖', TR('도감', 'Guide') + '<br><small>' + nDex + '/' + DEX.length + '</small>'], ['log', '📝', TR('일지', 'Journal')]];
+  el.innerHTML = acts.map(([id, em, l]) => `<button class="act${S.intro.pause === 'shop' && id === 'shop' ? ' hl' : ''}" data-act="${id}"><span class="em">${em}</span><span>${l}</span></button>`).join('');
+}
+function renderShelf() {
+  const el = $('#shelf'); if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
+  el.innerHTML = `<span class="jarchip cur">🫙 ${TR('숲속 이끼 병', 'Mossy Forest')}</span>` +
+    `<span class="jarchip">${S.flags.jar2 ? '🌼 ' + TR('화사한 꽃밭 · 다음 업데이트', 'Flower Meadow · next update') : '🔒 ' + TR('화사한 꽃밭 · 사흘째에 열려요', 'Flower Meadow · opens on day 3')}</span>` +
+    `<span class="jarchip">🔒 ${TR('밤의 숲', 'Night Forest')}</span>`;
+}
+function renderDesign() {
+  const el = $('#design');
+  if (S.phase !== 'design') { el.hidden = true; return; } el.hidden = false;
+  if (S.step >= DESIGN.length) {
+    el.innerHTML = `<h2>${TR('병이 준비됐어요', 'Your jar is ready')}<small>${DESIGN.map(d => nm(d.opts.find(o => o.v === S.design[d.key]))).join(' · ')}</small></h2>
+      <p class="muted">${TR('뚜껑을 닫으면 병 속 작은 숲이 깨어나요.', 'Close the lid and the little forest wakes up.')}</p>
+      <button class="big" id="closeLid">${TR('뚜껑 닫기', 'Close the lid')}</button><button class="ghost" id="redo">${TR('다시 고르기', 'Start over')}</button>`;
+    return;
+  }
+  const d = DESIGN[S.step];
+  el.innerHTML = `<h2>${nm(d)}<small>${S.step + 1} / 3</small></h2><div class="opts">${d.opts.map(o => `<button class="opt${S.design[d.key] === o.v ? ' on' : ''}" data-opt="${o.v}"><b>${nm(o)}</b>${LANG === 'en' ? o.de : o.dk}</button>`).join('')}</div>`;
+}
+function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.opt) {
+    const d = DESIGN[S.step]; S.design[d.key] = t.dataset.opt; fx.fill[d.key] = performance.now();
+    S.step++; renderAll(); save(); return;
+  }
+  if (t.id === 'redo') { S.design = {}; S.step = 0; fx.fill = {}; renderAll(); save(); return; }
+  if (t.id === 'closeLid') return closeLid();
+  if (t.dataset.act) return doAct(t.dataset.act);
+  if (t.dataset.close !== undefined) return closeSheet();
+  if (t.dataset.buy) return buy(t.dataset.buy);
+  if (t.dataset.tab) { dexTab = t.dataset.tab; return openDex(); }
+  if (t.dataset.dex) return openDexDetail(t.dataset.dex);
+});
+function closeLid() {
+  S.phase = 'intro'; S.jh = 0; S.H = 74; S.N = S.design.soil === 'potting' ? 75 : 55; S.lastReal = Date.now();
+  addPlant(S.design.moss, .25);
+  fx.lidT = performance.now();
+  addSpirit('root', { x: 230 });
+  guide(TR('뚜껑을 닫았어요. 흙 속에서 누군가…', 'The lid is closed. Someone in the soil…'));
+  renderAll(); save();
+  setTimeout(() => { discover('root'); guide(TR('뿌리 요정이 빼꼼! 지금부터 병 속 시간이 빠르게 흘러요.', 'A root sprite peeks out! Jar time now runs fast.')); renderAll(); }, 1300);
+}
+function doAct(a) {
+  if (a === 'curtain') { S.curtain = (S.curtain + 1) % 3; log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); }
+  if (a === 'vent') {
+    S.vent = 2; S.vents++; S.H = Math.max(30, S.H - 10); S.M = Math.max(0, S.M - 5); syncMold(); S.fog = S.fog.map(f => f * .5); fx.liftT = performance.now();
+    log('뚜껑을 열어 환기했어요. 습도가 내려가요.', 'You aired out the jar. Humidity drops.'); say(TR('후~ 상쾌해요', 'Fresh air!'), 200, 140);
+  }
+  if (a === 'shop') return openShop();
+  if (a === 'dex') return openDex();
+  if (a === 'log') return openLog();
+  renderAll(); save();
+}
+// ---- sheets ----
+let sheetClose = null;
+function openSheet(html, onClose, after) { $('#sheet').innerHTML = html; $('#back').hidden = false; sheetClose = onClose || null; $('#sheet').scrollTop = 0; if (after) after(); }
+function closeSheet() { $('#back').hidden = true; const f = sheetClose; sheetClose = null; if (f) f(); renderAll(); }
+$('#back').addEventListener('click', e => { if (e.target.id === 'back') closeSheet(); });
+function toastSheet(title, text) { if (!$('#back').hidden) return; openSheet(`<h2>${title}</h2><p>${text}</p><button class="big" data-close>${TR('좋아요', 'Okay')}</button>`); }
+const X = () => `<button class="icon-btn x" data-close aria-label="close">✕</button>`;
+function advice() {
+  const L = lightAt(Date.now());
+  if (S.M > 25) return TR('곰팡이가 번지고 있어요. 환기하거나 이슬 솜뭉치를 더 데려오면 좋아요.', 'Mold is spreading. Air the jar or bring more dew puffs.');
+  if (S.litter > 1.5 && !count('pebble')) return TR('낙엽이 쌓이고 있네요. 조약돌 뚱이가 아주 좋아할 거예요.', 'Leaves are piling up. A pebble roly would love that.');
+  if (S.N < 20) return TR('흙이 조금 지쳤어요. 뿌리 요정이 흙을 다시 폭신하게 해 줄 거예요.', 'The soil is tired. Root sprites will fluff it up again.');
+  if (S.H < 58) return TR('병이 말랐어요. 뚜껑을 닫아 두면 금방 촉촉해져요.', 'The jar is dry. Keep the lid closed and it will get moist again.');
+  if (S.curtain === 0 && L > 80 && hasPlant('moss_silk')) return TR('비단이끼에게 직사광선은 조금 강해요. 레이스 커튼을 추천해요.', 'Direct sun is a bit strong for velvet moss. Try the lace curtain.');
+  if (S.curtain === 2) return TR('커튼을 닫으면 종 버섯이 좋아하지만, 식물은 천천히 자라요.', 'Bell caps like a closed curtain, but plants grow slowly.');
+  return [TR('새 정령을 넣으려면 뚜껑을 열어야 해요. 그러면 습도가 조금 내려가요.', 'Adding a sprite means opening the lid, which lowers humidity a bit.'), TR('같은 색 정령끼리 모여 살면 그 색 아기가 더 자주 태어난대요.', 'Sprites of the same color have that color of baby more often.'), TR('숲 흙에는 가끔 귀한 씨앗이 숨어 있어요.', 'Forest soil sometimes hides a rare seed.')][jarDay() % 3];
+}
+function openShop() {
+  const items = SHOP.map(it => {
+    const d = DEXI[it.id], n = it.kind === 'spirit' ? count(it.id) : S.plants.filter(p => p.id === it.id).length;
+    const max = it.kind === 'spirit' ? 5 : it.max, full = n >= max;
+    return `<div class="shop-item"><canvas width="104" height="104" data-icon="${it.id}"></canvas><div class="t"><b>${nm(d)}</b>${esc(LANG === 'en' ? d.ne : d.nk).split('. ')[0]}.</div>
+      <button class="buy" data-buy="${it.id}" ${full || S.coins < it.price ? 'disabled' : ''}>${full ? TR('가득', 'Full') : '🪙 ' + it.price}</button></div>`;
+  }).join('');
+  openSheet(`<h2>🌱 ${TR('식물 가게', 'Plant shop')} <span class="pill">🪙 ${S.coins}</span>${X()}</h2>
+    <div class="advice"><canvas width="96" height="96" data-icon="keeper"></canvas><div class="note">${esc(advice())}</div></div>
+    <p class="muted">${TR('데려오면 뚜껑을 잠깐 열어서 넣어요.', 'The lid opens briefly to put things in.')}</p>${items}`,
+    () => { if (S.intro.pause === 'shop') { S.intro.pause = null; guide(TR('괜찮아요. 가게는 언제든 들를 수 있어요.', 'No problem. The shop is always open.')); } }, drawThumbs);
+}
+function buy(id) {
+  const it = SHOP.find(s => s.id === id); if (!it || S.coins < it.price) return;
+  S.coins -= it.price; S.vent = Math.max(S.vent, 1); S.H = Math.max(30, S.H - 8); fx.liftT = performance.now();
+  if (it.kind === 'spirit') addSpirit(id); else addPlant(id, .2);
+  log(josa(DEXI[id].ko, '을', '를') + ' 병에 넣었어요.', DEXI[id].en + ' joined the jar.');
+  if (S.intro.pause === 'shop') { S.intro.pause = null; guide(TR('뚱이가 낙엽을 먹고 흙으로 돌려보내 줄 거예요.', 'The roly will turn fallen leaves back into soil.')); }
+  sheetClose = null; closeSheet(); discover(id); save();
+}
+let dexTab = 'plant';
+function dexCardHTML(id) { const d = DEXI[id], f = !!S.dex[id]; return `<button class="dexcard${f ? '' : ' no'}" data-dex="${id}"><canvas width="128" height="128" data-icon="${id}" data-found="${f ? 1 : 0}"></canvas>${f ? esc(nm(d)) : '???'}<div class="stars">${'★'.repeat(d.r)}</div></button>`; }
+function openDex() {
+  const tabs = CATS.map(([k, ko, en]) => { const all = DEX.filter(d => d.cat === k), n = all.filter(d => S.dex[d.id]).length; return `<button class="tab${dexTab === k ? ' on' : ''}" data-tab="${k}">${LANG === 'en' ? en : ko} ${n}/${all.length}</button>`; }).join('');
+  openSheet(`<h2>📖 ${TR('도감', 'Field guide')} <span class="muted">${Object.keys(S.dex).length}/${DEX.length}</span>${X()}</h2><div class="tabs">${tabs}</div>
+    <div class="grid">${DEX.filter(d => d.cat === dexTab).map(d => dexCardHTML(d.id)).join('')}</div>`, null, drawThumbs);
+}
+function openDexDetail(id) {
+  const d = DEXI[id], f = S.dex[id];
+  const when = f ? new Date(f.ts).toLocaleDateString(LANG === 'en' ? 'en-US' : 'ko-KR') : '';
+  openSheet(`<h2><button class="tab" data-tab="${d.cat}">← ${TR('도감', 'Guide')}</button>${X()}</h2>
+    <div class="detail"><canvas width="280" height="280" data-icon="${id}" data-found="${f ? 1 : 0}"></canvas></div>
+    <h2 style="justify-content:center">${f ? esc(nm(d)) : '???'} <span class="stars">${'★'.repeat(d.r)}</span></h2>
+    ${f ? `<p class="note">${esc(LANG === 'en' ? d.ne : d.nk)}</p><p class="muted">${TR('처음 발견: ' + when + ' · 병 속 ' + f.d + '일째', 'First found ' + when + ' · jar day ' + f.d)}</p>`
+      : `<p class="note">💡 ${esc(LANG === 'en' ? d.he : d.hk)}</p>`}`, null, drawThumbs);
+}
+function openLog() {
+  openSheet(`<h2>📝 ${TR('관찰 일지', 'Journal')}${X()}</h2><ul class="log">${S.log.map(l => `<li><span>${TR(l.d + '일째', 'Day ' + l.d)}</span>${esc(LANG === 'en' ? l.en : l.ko)}</li>`).join('') || `<li>${TR('아직 기록이 없어요.', 'Nothing yet.')}</li>`}</ul>`);
+}
+function openHelp() {
+  openSheet(`<h2>${TR('병 속 정원', 'Jar Garden')}${X()}</h2>
+    <p>${TR('유리병 속에 작은 숲을 만들고, 그 안에 사는 정령과 식물을 도감에 모아요.', 'Build a tiny forest in a glass jar and collect the sprites and plants that live there.')}</p>
+    <p>• ${TR('병 속 하루는 실제 2시간이에요. 앱을 닫아 둬도 병은 자라요.', 'One jar day is 2 real hours. The jar grows while the app is closed.')}</p>
+    <p>• ${TR('유리에 김이 서리면 문질러 닦고, 하얀 곰팡이는 눌러서 치워요.', 'Rub fogged glass to wipe it, and tap white mold to clear it.')}</p>
+    <p>• ${TR('뿌리 요정은 흙을, 이슬 솜뭉치는 곰팡이를, 조약돌 뚱이는 낙엽을 맡아요.', 'Root sprites tend the soil, dew puffs eat mold, pebble rolies eat leaves.')}</p>
+    <p>• ${TR('계기판의 초록 칸이 알맞은 범위예요. 벗어나도 병이 갑자기 망가지지는 않아요.', 'The green band on each gauge is the comfy range. Leaving it never ruins the jar suddenly.')}</p>
+    <p>• ${TR('낮과 밤은 내 기기의 시계를 따라요.', 'Day and night follow your device clock.')}</p>
+    <p class="muted">${TR('진행 상황은 이 브라우저에만 저장돼요.', 'Progress is saved in this browser only.')}</p>
+    ${termsHTML()}
+    <button class="ghost" id="resetAll">${TR('처음부터 다시 하기', 'Start over from scratch')}</button>`);
+  $('#resetAll').onclick = () => { if ($('#resetAll').dataset.sure) { try { localStorage.removeItem(SAVE); } catch (e) { } location.reload(); } else { $('#resetAll').dataset.sure = 1; $('#resetAll').textContent = TR('한 번 더 누르면 모든 기록이 지워져요', 'Tap again to erase everything'); } };
+}
+function termsHTML() { return `<div class="note muted" style="font-size:12.5px">© 2026 빨간머리앨. All rights reserved.<br>${TR('링크 공유와 플레이는 자유예요. 코드, 그림, 문구, 게임 내용을 복제·수정·재배포하거나 자기 작품으로 쓰는 것은 허락하지 않아요.', 'Feel free to share the link and play. Copying, modifying or redistributing the code, graphics, text or game content is not permitted.')}</div>`; }
+$('#btnHelp').onclick = openHelp;
+$('#btnTerms').onclick = () => openSheet(`<h2>${TR('이용 안내', 'Terms of use')}${X()}</h2>${termsHTML()}`);
+$('#btnLang').onclick = () => { LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem(LKEY, LANG); } catch (e) { } if (S.guide) guide(null); renderAll(); };
+// ---- discovery card ----
+let cardOpen = false;
+function showNextCard() {
+  if (cardOpen || !cardQ.length) return;
+  const id = cardQ.shift(), d = DEXI[id]; cardOpen = true;
+  $('#cardK').textContent = TR('새로 발견!', 'New discovery!'); $('#cardN').textContent = nm(d); $('#cardS').textContent = '★'.repeat(d.r);
+  $('#cardT').textContent = LANG === 'en' ? d.ne : d.nk; $('#cardOk').textContent = TR('도감에 넣기  +🪙5', 'Add to guide  +🪙5');
+  drawIcon($('#cardCv'), id, true); $('#card').hidden = false; renderAll();
+}
+$('#cardOk').onclick = () => { $('#card').hidden = true; cardOpen = false; renderAll(); save(); setTimeout(showNextCard, 250); };
+
+// ================= main loop =================
+let lastIntro = 0;
+function step() {
+  const now = Date.now();
+  if (S.phase === 'intro') {
+    S.lastReal = now;
+    const busy = cardOpen || !$('#back').hidden || S.intro.pause || (fx.lidT && performance.now() - fx.lidT < 2600) || !S.dex.root;
+    if (!busy && now - lastIntro >= INTRO_MS) { lastIntro = now; tick(now); introBeat(S.jh); renderAll(); save(now); }
+  } else if (S.phase === 'live') {
+    let did = false;
+    while (now - S.lastReal >= HOUR_MS) { tick(S.lastReal + HOUR_MS); S.lastReal += HOUR_MS; did = true; }
+    checkMilestones();
+    if (did) { renderAll(); save(); }
+    else if (now % 5000 < 300) renderGauges();
+  }
+}
+function frame(t) { try { drawScene(t); } catch (e) { console.error(e); } requestAnimationFrame(frame); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { catchUp(); checkMilestones(); renderAll(); } });
+window.addEventListener('pagehide', () => save());
+// start
+if (S.phase === 'intro' && !S.dex.root) discover('root');
+if (S.guide && S.phase === 'intro') guide(S.guide); else S.guide = null;
+catchUp(); checkMilestones(); renderAll();
+if (S.phase === 'design') guide(TR('작은 유리병에 숲을 담아 볼까요? 재료 세 가지만 고르면 돼요.', 'Let’s put a forest in a jar. Just pick three things.'));
+requestAnimationFrame(frame); setInterval(step, 200);
+window.__jar = { get S() { return S; }, tick, goLive, checkMilestones, catchUp };
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
