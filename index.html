@@ -661,7 +661,7 @@ let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = F
 const fogCtx = fogCv.getContext('2d');
 // ---- photographic textures: rendered once into offscreen canvases at 2x ----
 const TK = 2;
-function mkCv(w, h) { const v = document.createElement('canvas'); v.width = Math.ceil(w * TK); v.height = Math.ceil(h * TK); const c = v.getContext('2d'); c.scale(TK, TK); return [v, c]; }
+function mkCv(w, h, tk = TK) { const v = document.createElement('canvas'); v.width = Math.ceil(w * tk); v.height = Math.ceil(h * tk); v._tk = tk; const c = v.getContext('2d'); c.scale(tk, TK); return [v, c]; }
 function grain(c, amt, seed) {   // per-pixel luminance noise, like film grain
   const R = mulberry32(seed), d = c.getImageData(0, 0, c.canvas.width, c.canvas.height), a = d.data;
   for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const n = (R() - .5) * amt; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
@@ -693,7 +693,7 @@ const TEX = {};
 const TEX_AVAIL = [];
 const TEXI = {}; TEX_AVAIL.forEach(id => { const im = new Image(); im.src = 'img/tex_' + id + '.webp'; TEXI[id] = im; });
 const wrap = (S0, x, y, f) => { for (const dx of [-S0, 0, S0]) for (const dy of [-S0, 0, S0]) f(x + dx, y + dy); };
-function tile(key, S0, seed, fn, g = 16) { if (TEX[key]) return TEX[key]; const [v, c] = mkCv(S0, S0); fn(c, S0, mulberry32(seed)); grain(c, g, seed + 1); return TEX[key] = v; }
+function tile(key, S0, seed, fn, g = 16, tk = TK) { if (TEX[key]) return TEX[key]; const [v, c] = mkCv(S0, S0, tk); fn(c, S0, mulberry32(seed)); grain(c, g, seed + 1); return TEX[key] = v; }
 const MAT = {   // seamless tiles, seen from above; each is about this many logical px across
   gravel: () => tile('gravel', 96, 7, (c, S0, R) => {
     c.fillStyle = '#24211d'; c.fillRect(0, 0, S0, S0);
@@ -720,10 +720,10 @@ function soilTile(forest) {
   }, 20);
 }
 function mossTile(key, base, cols, pine) {
-  return tile(key, 64, pine ? 31 : 29, (c, S0, R) => {
+  return tile(key, 128, pine ? 31 : 29, (c, S0, R) => {
     c.fillStyle = `rgb(${base})`; c.fillRect(0, 0, S0, S0);
-    for (let i = 0; i < 26; i++) { const r = 5 + R() * 12, dark = R() < .5; wrap(S0, R() * S0, R() * S0, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, dark ? 'rgba(10,20,5,.35)' : 'rgba(150,180,90,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
-    for (let i = 0; i < 1300; i++) {
+    for (let i = 0; i < 90; i++) { const r = 5 + R() * 14, dark = R() < .5; wrap(S0, R() * S0, R() * S0, (x, y) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, dark ? 'rgba(10,20,5,.35)' : 'rgba(150,180,90,.22)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    for (let i = 0; i < 5200; i++) {
       const [r, g, b] = cols[(R() * 3) | 0], a = .35 + R() * .5, s = .5 + R() * 1.2, rot = R() * 6.28;
       wrap(S0, R() * S0, R() * S0, (x, y) => {
         if (pine) { c.strokeStyle = `rgba(${r},${g},${b},${a})`; c.lineWidth = .5; c.beginPath(); for (let k = 0; k < 3; k++) { const q = rot + k * 2.1; c.moveTo(x, y); c.lineTo(x + Math.cos(q) * s * 1.8, y + Math.sin(q) * s * 1.8); } c.stroke(); }
@@ -737,7 +737,7 @@ function pat(c, key, ky = 1, scale = 1) {   // a repeating fill for a material, 
   const id = key + ky + scale; let p = PATS.get(id);
   const im = TEXI[key], photo = im && im.complete && im.naturalWidth > 0;
   if (p && p.photo === photo) return p.p;
-  const src = photo ? im : MAT[key](), k = photo ? 150 / im.naturalWidth : 1 / TK;
+  const src = photo ? im : MAT[key](), k = photo ? 150 / im.naturalWidth : 1 / (src._tk || TK);
   const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(k * scale, k * scale * ky));
   PATS.set(id, { p: pp, photo }); return pp;
 }
@@ -813,9 +813,14 @@ function soilH() { return LG.gravel + (S.design.base === 'charcoal' ? LG.char : 
 function surf() { const h = soilH(); return { h, y: hY(h), r: jarR(h) }; }
 const frac = v => v - Math.floor(v);
 function zOf(o) { if (o.z == null) o.z = frac(Math.sin(o.x * 12.9898 + String(o.id || o.k).length * 7.1) * 43758.5) * 1.7 - .85; return o.z; }
-function onSurf(x, z, sf) {   // -> [screen x, screen y, size factor for depth]
-  const u = clamp((x - TCX) / (TW / 2), -1, 1) * .84, X = CX + u * sf.r, dz = z * Math.sqrt(1 - u * u) * .8;
-  return [X, sf.y + dz * sf.r * KY, 1 + dz * .14];
+// Things in the jar are small next to it, so that with the camera inside they are drawn at their own size (sharp, no zoom).
+const CAM_Z = 2.2, CAM_F = 170 / CAM_Z;   // inside: zoom, and how far below the back edge of the soil the view is centred
+const IK = 1.3 / CAM_Z;
+const VX = 84, VB = 80, VF = 52;   // the patch of soil the inside camera sees: ±VX across, VB behind and VF in front of the middle
+function onSurf(x, z, sf) { return surfXY(clamp((x - TCX) / (TW / 2), -1, 1), z, sf); }
+function surfXY(u, z, sf) {   // u, z in -1..1 -> [x, y, size factor]
+  const Y = sf.y + (z < 0 ? z * VB : z * VF), X = CX + u * VX * (1 - .25 * Math.max(0, -z));
+  return [X, Y, IK * (1 + (Y - sf.y) / (sf.r * KY) * .3)];
 }
 function corkPath(lift) {   // cork: a short cylinder in the neck
   const r = jarR(HJ) - 2, h0 = HJ - 16, h1 = HJ + 24, y0 = hY(h0) - lift, y1 = hY(h1) - lift;
@@ -872,7 +877,6 @@ function streak(c, pts, w, a) {   // soft reflection of the window running down 
 }
 const sideLine = (f, h0, h1, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const h = h0 + (h1 - h0) * i / n; return [CX + f * jarR(h), hY(h)]; });
 // camera: 0 shows the whole jar (while building it, and on the shelf); 1 is a camera inside, looking down at the soil
-const CAM_Z = 2.2, CAM_F = 170 / CAM_Z;   // inside: zoom, and how far below the back edge of the soil the view is centred
 function camK(now) { if (S.phase === 'design') return 0; if (!fx.lidT) return 1; const k = clamp((now - fx.lidT - 900) / 1800, 0, 1); return k * k * (3 - 2 * k); }
 function camera(k) { const sf = surf(), fy = sf.y - sf.r * KY + CAM_F, z = 1 + (CAM_Z - 1) * k, wx = CX, wy = 240 + (fy - 240) * k; return { z, tx: 200 - wx * z, ty: 240 - wy * z }; }
 const toWorld = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [(x - m.tx) / m.z, (y - m.ty) / m.z]; };
@@ -944,38 +948,38 @@ function drawScene(now, c = ctx, o = {}) {
     c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
     mids.forEach((p, i) => {
       c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
-      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); c.fillStyle = pat(c, MAT[p.id] ? p.id : 'moss_silk', KY); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.restore();
+      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); c.fillStyle = pat(c, MAT[p.id] ? p.id : 'moss_silk', KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.restore();
     });
     const g = c.createRadialGradient(CX - sf.r * .4, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, `rgba(255,245,215,${.1 * lk})`); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
     c.restore();
     const RR = mulberry32(21);
-    for (let j = 0; j < 7; j++) {   // raised cushions
-      const a = RR() * 6.28, d = Math.sqrt(RR()) * .88, p = mids[Math.min(mids.length - 1, ((Math.cos(a) * d + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
-      if (d > e || !imgOK(p.id)) continue;
-      const x = CX + Math.cos(a) * d * sf.r, y = sf.y + Math.sin(a) * d * sf.r * KY + 8, k = (.38 + .3 * p.g) * sz * (1 + Math.sin(a) * d * .14);
+    for (let j = 0; j < 9; j++) {   // raised cushions
+      const u = RR() * 2 - 1, zz = RR() * 2 - 1, p = mids[Math.min(mids.length - 1, ((u + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
+      if (Math.hypot(u, zz) / 1.42 > e || !imgOK(p.id)) continue;
+      const [x, y0, kk] = surfXY(u * 1.1, zz, sf), y = y0 + 8 * kk, k = (.5 + .35 * p.g) * sz * kk;
       items.push({ y, f: () => { c.save(); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; drawImg(c, p.id, x, y, k); c.restore(); } });
     }
   }
   const ring = (key, x, y, r) => { if (!th) hlRing(c, key, x, y, r, now); };
-  const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) { const [x, y] = onSurf(JX0 + LR() * TW, LR() * 2 - 1, sf); leaf(c, x, y, 7, 3, LR() * 3, ['#7d5530', '#8f6c3a', '#6a4a2a'][i % 3]); }
-  S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 }); });
+  const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) { const [x, y] = onSurf(JX0 + LR() * TW, LR() * 2 - 1, sf); leaf(c, x, y, 7 * IK, 3 * IK, LR() * 3, ['#7d5530', '#8f6c3a', '#6a4a2a'][i % 3]); }
+  S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 * k }); });
   const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
   S.plants.filter(p => !p.id.startsWith('moss')).forEach(p => {
     const [x, y, k] = onSurf(p.x, zOf(p), sf);
     items.push({ y, f: () => {
-      let hh = 40;
-      if (imgOK(p.id)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4, plantK(p) * k); c.restore(); }
+      let hh = 40 * k;
+      if (imgOK(p.id)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4 * k, plantK(p) * k); c.restore(); }
       else { c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); }
-      const cy = y - Math.min(hh, 60) / 2 - 6; ring(p.id, x, cy, 34); hits.push({ name: p.id, x, y: cy, r: 28 });
+      const cy = y - Math.min(hh, 60 * k) / 2 - 6 * k; ring(p.id, x, cy, 34 * k); hits.push({ name: p.id, x, y: cy, r: 28 * k });
     } });
   });
-  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8, k); ring(d.id, x, y - 8, 30); hits.push({ name: d.id, x, y: y - 8, r: 24 }); } }); });
+  (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf); items.push({ y, f: () => { if (imgOK(d.id)) drawImg(c, d.id, x, y + 8 * k, k); ring(d.id, x, y - 8 * k, 30 * k); hits.push({ name: d.id, x, y: y - 8 * k, r: 24 * k }); } }); });
   S.mush.forEach(m => {
     const [x, y, k] = onSurf(m.x, zOf(m), sf);
     items.push({ y, f: () => {
-      let cy = y - 16;
-      if (imgOK(m.id)) { const hh = drawImg(c, m.id, x, y + 6, k); cy = y + 6 - hh / 2; } else { c.save(); c.translate(x, y - 2); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
-      ring(m.id, x, cy, 24); hits.push({ name: m.id, x, y: cy, r: 22 });
+      let cy = y - 16 * k;
+      if (imgOK(m.id)) { const hh = drawImg(c, m.id, x, y + 6 * k, k); cy = y + 6 * k - hh / 2; } else { c.save(); c.translate(x, y - 2 * k); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
+      ring(m.id, x, cy, 24 * k); hits.push({ name: m.id, x, y: cy, r: 22 * k });
     } });
   });
   S.sp.forEach(s => {
@@ -988,17 +992,17 @@ function drawScene(now, c = ctx, o = {}) {
     }
     const [x, y0, k] = onSurf(s.x, zOf(s), sf), sz = s.baby ? .7 : 1;
     let y;
-    if (s.k === 'root') y = y0 + 8 - Math.max(0, Math.sin(t * .5 + r.ph)) ** 3 * 9 - r.hop;   // peeks out of its burrow
-    else if (s.k === 'dew') y = y0 - 14 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 14)) - r.hop;
-    else y = y0 - 8 - r.hop;
+    if (s.k === 'root') y = y0 + (8 - Math.max(0, Math.sin(t * .5 + r.ph)) ** 3 * 9 - r.hop) * k;   // peeks out of its burrow
+    else if (s.k === 'dew') y = y0 - (14 + (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 14)) + r.hop) * k;
+    else y = y0 - (8 + r.hop) * k;
     if (!th) r.hop *= .9;
     items.push({ y: y0, f: () => {
-      if (s.k === 'root') { c.fillStyle = 'rgba(16,10,5,.85)'; ell(c, x, y0, 15 * k * sz, 5.5 * k * sz); c.fill(); c.save(); c.beginPath(); c.rect(x - 40, y0 - 80, 80, 80); c.clip(); }
+      if (s.k === 'root') { c.fillStyle = 'rgba(16,10,5,.85)'; ell(c, x, y0, 15 * k * sz, 5.5 * k * sz); c.fill(); c.save(); c.beginPath(); c.rect(x - 40 * k, y0 - 80 * k, 80 * k, 80 * k); c.clip(); }
       else { c.fillStyle = 'rgba(0,0,0,.3)'; ell(c, x + 2, y0 + 2, 11 * k, 4 * k); c.fill(); }
       c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore();
       if (s.k === 'root') c.restore();
-      ring(spKey(s), x, y, s.baby ? 18 : 24);
-      if (!th) { r.px = x; r.py = y; } hits.push({ s, x, y, r: s.baby ? 20 : 27 });
+      ring(spKey(s), x, y, (s.baby ? 18 : 24) * k);
+      if (!th) { r.px = x; r.py = y; } hits.push({ s, x, y, r: (s.baby ? 20 : 27) * k });
     } });
   });
   items.sort((a, b) => a.y - b.y).forEach(it => it.f());
