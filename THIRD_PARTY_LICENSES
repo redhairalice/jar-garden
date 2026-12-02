@@ -1,13 +1,13 @@
 Third-party materials used by 병 속 정원 (Jar Garden)
 
-1. Gowun Dodum (font)
-   Source: Google Fonts, https://fonts.google.com/specimen/Gowun+Dodum
-   Copyright: The Gowun Dodum Project Authors
+1. Gowun Batang (font)
+   Source: Google Fonts, https://fonts.google.com/specimen/Gowun+Batang
+   Copyright: The Gowun Batang Project Authors
    License: SIL Open Font License 1.1, https://openfontlicense.org
 
-2. Nunito (font)
-   Source: Google Fonts, https://fonts.google.com/specimen/Nunito
-   Copyright: The Nunito Project Authors
+2. IBM Plex Sans KR (font)
+   Source: Google Fonts, https://fonts.google.com/specimen/IBM+Plex+Sans+KR
+   Copyright: IBM Corp.
    License: SIL Open Font License 1.1, https://openfontlicense.org
 
 The fonts are loaded from Google Fonts at run time and are not included in this repository.

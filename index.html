@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#f4ecdc">
+<meta name="theme-color" content="#0f1311">
 <meta name="author" content="빨간머리앨">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,54 +15,55 @@
 <meta name="description" content="유리병 속 작은 숲을 만들고, 정령과 식물을 도감에 모으는 힐링 게임">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
-  --paper: #f4ecdc;
-  --card: #fffaf0;
-  --ink: #3b352c;
-  --muted: #8b826f;
-  --line: #e3d7bf;
-  --moss: #5d8f45;
-  --moss-soft: #e3eed5;
-  --accent: #d47b48;
-  --gold: #e2a93b;
-  --font: 'Nunito', 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
-  color-scheme: light;
+  --paper: #0f1311;
+  --card: #161c18;
+  --ink: #e3e8df;
+  --muted: #8d988b;
+  --line: #2a352c;
+  --moss: #6f9e52;
+  --moss-soft: #1f2d1f;
+  --accent: #d9a05b;
+  --gold: #e0b25e;
+  --font: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --serif: 'Gowun Batang', 'AppleMyungjo', serif;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
 body { min-height: 100svh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-:lang(ko) body, body:lang(ko) { font-family: 'Gowun Dodum', 'Nunito', 'Apple SD Gothic Neo', system-ui, sans-serif; }
+.brand h1, .pname, #sheet h2, #design h2, #card h2 { font-family: var(--serif); }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: .45; cursor: default; }
 html, body { height: 100%; }
 #app { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--card); }
-.brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; }
+.brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.3px; line-height: 1.2; }
 .brand .sub { font-size: 12.5px; color: var(--muted); }
 .spacer { flex: 1; }
 .clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
 .clock .lbl { font-size: 11.5px; color: var(--muted); }
-.clock .val { font-weight: 800; font-size: 14px; }
-.pill { display: inline-flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 14px; }
-.icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); font-size: 13px; font-weight: 800; display: grid; place-items: center; flex: 0 0 auto; }
-.btn { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 800; font-size: 13.5px; }
-.btn.primary { background: var(--moss); color: #fff; border-color: var(--moss); }
-.btn.hl { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212, 123, 72, .25); animation: pulse 1.4s infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(212, 123, 72, .12); } }
+.clock .val { font-weight: 700; font-size: 14px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); font-size: 13px; font-weight: 700; display: grid; place-items: center; flex: 0 0 auto; }
+.btn { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 13.5px; }
+.btn.primary { background: var(--moss); color: #0d120e; border-color: var(--moss); }
+.btn.hl { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217, 160, 91, .3); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(217, 160, 91, .12); } }
 .main { display: grid; grid-template-columns: 240px minmax(0, 1fr) 330px; min-height: 0; }
 .roster, .side { background: var(--card); padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .roster { border-right: 1px solid var(--line); }
 .side { border-left: 1px solid var(--line); }
-h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; letter-spacing: .2px; }
+h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .2px; }
 .mapcol { padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .maphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.pname { font-size: 18px; font-weight: 800; }
+.pname { font-size: 18px; font-weight: 700; }
 .psub { color: var(--muted); font-size: 13px; }
 #stage { position: relative; width: 100%; max-width: calc((100svh - 190px) * 400 / 480); min-width: 240px; margin: 0 auto; }
-#cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #efe5d2; box-shadow: 0 2px 0 var(--line); }
+#cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #121612; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.35); }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .controls[hidden] { display: none; }
 .ctl-label { font-size: 12px; color: var(--muted); }
@@ -72,9 +73,9 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; 
 .tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px 8px; }
 .tile .k { font-size: 12px; color: var(--muted); }
-.tile .v { font-size: 18px; font-weight: 800; line-height: 1.3; }
-.tile .bar { position: relative; height: 6px; border-radius: 3px; background: #ebe1cc; margin-top: 4px; overflow: hidden; }
-.tile .band { position: absolute; top: 0; bottom: 0; background: #cfe3bb; }
+.tile .v { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.tile .bar { position: relative; height: 6px; border-radius: 3px; background: #26302a; margin-top: 4px; overflow: hidden; }
+.tile .band { position: absolute; top: 0; bottom: 0; background: #3c5a34; }
 .tile .fill { position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
 .jtile { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; text-align: left; width: 100%; font-size: 13px; color: var(--muted); }
 .jtile b { display: block; color: var(--ink); font-size: 14px; }
@@ -85,7 +86,7 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; 
 .feed li span { color: var(--muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
 .stages { list-style: none; margin: 0; padding: 0; }
 .stages li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); padding: 3px 0; }
-.stages .pip { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #cfc3a9; background: var(--card); }
+.stages .pip { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #4a574a; background: var(--card); }
 .stages li.done { color: var(--ink); }
 .stages li.done .pip { background: var(--moss); border-color: var(--moss); }
 .stages li small { font-size: 11.5px; color: var(--muted); }
@@ -100,23 +101,23 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; 
 body.designing #stage { max-width: calc((100svh - 400px) * 400 / 480); }
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 320px; } .roster { grid-column: 1 / -1; grid-row: 2; border-right: 0; border-top: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; } .roster > div { flex: 1 1 260px; } }
 @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .mapcol { order: 0; } .side { order: 1; } .roster { order: 2; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .roster { grid-row: auto; } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } }
-#guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(255, 250, 240, .95); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(80, 60, 30, .12); }
+#guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(18, 23, 20, .9); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #guide[hidden] { display: none; }
-#bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
+#bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: rgba(18, 23, 20, .92); border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
 #bubble[hidden] { display: none; }
 #design { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px; }
 #design h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
 #design h2 small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
 .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.opt { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+.opt { text-align: left; background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
 .opt b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
 .opt.on { border-color: var(--moss); background: var(--moss-soft); }
-.big { width: 100%; margin-top: 10px; background: var(--moss); color: #fff; border-radius: 14px; padding: 11px; font-size: 16px; font-weight: 800; }
+.big { width: 100%; margin-top: 10px; background: var(--moss); color: #fff; border-radius: 14px; padding: 11px; font-size: 16px; font-weight: 700; }
 .ghost { width: 100%; margin-top: 6px; color: var(--muted); font-size: 13px; padding: 4px; }
 footer { text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px; border-top: 1px solid var(--line); }
 footer button { text-decoration: underline; color: var(--muted); font-size: 11.5px; }
 /* sheets */
-#back { position: fixed; inset: 0; background: rgba(50, 40, 25, .35); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+#back { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
 #back[hidden] { display: none; }
 #sheet { background: var(--paper); width: 100%; max-width: 520px; max-height: 86svh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
 @media (min-width: 640px) { #back { align-items: center; } #sheet { border-radius: 20px; } }
@@ -138,18 +139,18 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
 .shop-item canvas { width: 52px; height: 52px; flex: 0 0 auto; }
 .shop-item .t { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
 .shop-item .t b { display: block; color: var(--ink); font-size: 15px; }
-.buy { background: var(--moss); color: #fff; border-radius: 10px; padding: 6px 10px; font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+.buy { background: var(--moss); color: #fff; border-radius: 10px; padding: 6px 10px; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
 .advice { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
 .advice canvas { width: 48px; height: 48px; flex: 0 0 auto; }
 .log { list-style: none; padding: 0; margin: 0; }
 .log li { padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
 .log li span { color: var(--muted); font-size: 12px; margin-right: 6px; }
 /* discovery card */
-#card { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(50, 40, 25, .35); padding: 16px; }
+#card { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, .55); padding: 16px; }
 #card[hidden] { display: none; }
-#card .in { background: var(--card); border-radius: 22px; padding: 16px 18px; width: min(320px, 100%); text-align: center; box-shadow: 0 12px 40px rgba(60, 40, 20, .25); animation: pop .35s ease-out; }
+#card .in { background: var(--card); border-radius: 22px; padding: 16px 18px; width: min(320px, 100%); text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); animation: pop .35s ease-out; }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
-#card .kicker { color: var(--accent); font-weight: 800; font-size: 13px; }
+#card .kicker { color: var(--accent); font-weight: 700; font-size: 13px; }
 #card h3 { margin: 2px 0 4px; font-size: 21px; }
 #card canvas { width: 150px; height: 150px; display: block; margin: 0 auto; }
 #card p { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
@@ -654,12 +655,114 @@ const RT = new WeakMap();   // per-sprite animation state
 const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null };
 let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH;
 const fogCtx = fogCv.getContext('2d');
-function skyCols(h) {
-  if (h >= 21 || h < 5) return ['#1d2a48', '#2c3c62'];
-  if (h < 7) return ['#f3c59b', '#c9d9ea'];
-  if (h < 17) return ['#bfe0f0', '#e6f2f2'];
-  if (h < 19) return ['#f0b27f', '#f5dcc0'];
-  return ['#5b5a86', '#e3a487'];
+// ---- photographic textures: rendered once into offscreen canvases at 2x ----
+const TK = 2;
+function mkCv(w, h) { const v = document.createElement('canvas'); v.width = Math.ceil(w * TK); v.height = Math.ceil(h * TK); const c = v.getContext('2d'); c.scale(TK, TK); return [v, c]; }
+function grain(c, amt, seed) {   // per-pixel luminance noise, like film grain
+  const R = mulberry32(seed), d = c.getImageData(0, 0, c.canvas.width, c.canvas.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const n = (R() - .5) * amt; a[i] += n; a[i + 1] += n; a[i + 2] += n; }
+  c.putImageData(d, 0, 0);
+}
+function blur(c, r) {            // 3 box passes each way ≈ gaussian (canvas filter is missing in Safari)
+  const W = c.canvas.width, H = c.canvas.height, d = c.getImageData(0, 0, W, H);
+  let s = Float32Array.from(d.data), o = new Float32Array(s.length); const n = 2 * r + 1;
+  const run = (len, cnt, at) => { for (let j = 0; j < cnt; j++) for (let ch = 0; ch < 4; ch++) { let acc = 0; for (let i = -r; i <= r; i++) acc += s[at(j, clamp(i, 0, len - 1)) + ch]; for (let i = 0; i < len; i++) { o[at(j, i) + ch] = acc / n; acc += s[at(j, Math.min(len - 1, i + r + 1)) + ch] - s[at(j, Math.max(0, i - r)) + ch]; } } [s, o] = [o, s]; };
+  for (let k = 0; k < 3; k++) { run(W, H, (y, x) => (y * W + x) * 4); run(H, W, (x, y) => (y * W + x) * 4); }
+  d.data.set(s); c.putImageData(d, 0, 0);
+}
+function stone(c, x, y, rx, ry, rot, [r, g, b]) {   // one shaded pebble
+  c.fillStyle = 'rgba(0,0,0,.45)'; ell(c, x + .6, y + 1, rx, ry, rot); c.fill();
+  const gr = c.createRadialGradient(x - rx * .35, y - ry * .45, .5, x, y, Math.max(rx, ry) * 1.1);
+  gr.addColorStop(0, `rgb(${r + 45},${g + 45},${b + 42})`); gr.addColorStop(.5, `rgb(${r},${g},${b})`); gr.addColorStop(1, `rgb(${r * .45 | 0},${g * .45 | 0},${b * .45 | 0})`);
+  c.fillStyle = gr; ell(c, x, y, rx, ry, rot); c.fill();
+}
+const LIGHT = {   // window light colour and strength, and the out-of-focus garden outside
+  day: { glow: [226, 232, 222], k: 1, out: ['96,128,70', '140,160,92', '190,198,160', '70,96,56'] },
+  dawn: { glow: [246, 208, 166], k: .8, out: ['170,150,100', '220,180,130', '120,120,84', '90,96,70'] },
+  dusk: { glow: [246, 172, 112], k: .75, out: ['210,140,80', '180,110,70', '130,110,76', '90,80,60'] },
+  eve: { glow: [128, 126, 170], k: .42, out: ['100,96,140', '160,120,110', '70,72,104', '50,54,80'] },
+  night: { glow: [52, 66, 104], k: .2, out: ['40,50,80', '30,40,64', '60,70,100', '24,30,50'] },
+};
+const lightMode = h => h >= 21 || h < 5 ? 'night' : h < 7 ? 'dawn' : h < 17 ? 'day' : h < 19 ? 'dusk' : 'eve';
+const TEX = {};
+function roomTex(mode, cur) {
+  const key = 'room' + mode + cur; if (TEX[key]) return TEX[key];
+  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1);
+  const rgb = (a, m = 1) => `rgb(${a.map(x => x * m | 0)})`;
+  c.fillStyle = '#191c18'; c.fillRect(0, 0, CW, CH);
+  // window, far behind the jar: thrown out of focus
+  c.fillStyle = rgb(L.glow, .25 + .75 * k); c.fillRect(18, 10, 250, 360);
+  if (cur < 2) for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(${L.out[i % 4]},${.5 + R() * .4})`; ell(c, 18 + R() * 250, 120 + R() * 250, 10 + R() * 30, 8 + R() * 22); c.fill(); }
+  c.fillStyle = '#1b1d19'; c.fillRect(138, 10, 12, 360); c.fillRect(18, 180, 250, 12); c.fillRect(10, 362, 270, 22);
+  if (cur === 1) { c.fillStyle = 'rgba(236,232,222,.55)'; c.fillRect(8, 0, 270, 380); for (let x = 8; x < 278; x += 16) { c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, 0, 7, 380); } }
+  if (cur === 2) for (let x = 0; x < 300; x += 14) { c.fillStyle = x % 28 ? '#4a4237' : '#3b342b'; c.fillRect(x, 0, 14, 400); }
+  blur(c, 26);
+  // bokeh discs
+  c.globalCompositeOperation = 'lighter';
+  const nb = mode === 'night' ? 5 : cur === 2 ? 2 : 9;
+  for (let i = 0; i < nb; i++) {
+    const x = 30 + R() * 330, y = 30 + R() * 300, r = 8 + R() * 16, col = mode === 'night' ? (i % 2 ? '255,196,130' : '150,170,220') : L.out[2];
+    const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${.05 * (.4 + k)})`); g.addColorStop(.85, `rgba(${col},${.1 * (.4 + k)})`); g.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = g; ell(c, x, y, r, r); c.fill();
+  }
+  c.globalCompositeOperation = 'source-over';
+  // wooden shelf: top surface and front edge
+  let g = c.createLinearGradient(0, 424, 0, 456); g.addColorStop(0, '#4a3524'); g.addColorStop(1, '#5d4430'); c.fillStyle = g; c.fillRect(0, 424, CW, 32);
+  g = c.createLinearGradient(0, 456, 0, CH); g.addColorStop(0, '#3a291c'); g.addColorStop(1, '#22180f'); c.fillStyle = g; c.fillRect(0, 456, CW, CH - 456);
+  for (let i = 0; i < 46; i++) {
+    const y0 = 424 + R() * 56, front = y0 > 456; c.strokeStyle = `rgba(${R() < .5 ? '20,10,4' : '140,100,64'},${.12 + R() * .18})`; c.lineWidth = .4 + R() * 1.1;
+    c.beginPath(); c.moveTo(0, y0); for (let x = 0; x <= CW; x += 20) c.lineTo(x, y0 + Math.sin(x * .013 + i) * (front ? 1 : 1.6) + (R() - .5) * .6); c.stroke();
+  }
+  c.fillStyle = 'rgba(255,230,190,.16)'; c.fillRect(0, 455, CW, 1.2);
+  g = c.createLinearGradient(0, 0, CW, 0); g.addColorStop(0, `rgba(255,240,215,${.14 * k})`); g.addColorStop(.7, 'rgba(255,240,215,0)'); c.fillStyle = g; c.fillRect(0, 424, CW, 32);
+  // vignette, then grain
+  g = c.createRadialGradient(170, 220, 120, 200, 240, 340); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+  grain(c, 9, 4);
+  return TEX[key] = v;
+}
+function gravelTex() {
+  if (TEX.gravel) return TEX.gravel;
+  const [v, c] = mkCv(TW, GRAVEL + 8), R = mulberry32(7);
+  c.fillStyle = '#25231f'; c.fillRect(0, 6, TW, GRAVEL + 2);
+  const cols = [[128, 122, 112], [150, 142, 128], [104, 100, 94], [140, 126, 108], [118, 112, 100], [160, 152, 140], [122, 104, 90]];
+  for (let i = 0; i < 330; i++) { const rx = 2.6 + R() * 4.4; stone(c, R() * TW, 6 + rx * .4 + R() * (GRAVEL + 2), rx, rx * (.6 + R() * .3), R() * 3, cols[(R() * cols.length) | 0]); }
+  grain(c, 16, 8);
+  return TEX.gravel = v;
+}
+function charTex() {
+  if (TEX.char) return TEX.char;
+  const [v, c] = mkCv(TW, CHAR + 6), R = mulberry32(9);
+  c.fillStyle = '#0f0e0e'; c.fillRect(0, 4, TW, CHAR + 2);
+  for (let i = 0; i < 150; i++) {
+    const x = R() * TW, y = 4 + R() * (CHAR + 1), r = 1.8 + R() * 2.8, n = 5 + (R() * 3 | 0), sh = 26 + R() * 22 | 0;
+    c.fillStyle = `rgb(${sh},${sh - 2},${sh - 4})`; c.beginPath();
+    for (let j = 0; j < n; j++) { const a = j / n * 6.28 + R() * .5, rr = r * (.7 + R() * .5); c[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rr, y + Math.sin(a) * rr * .8); }
+    c.closePath(); c.fill(); c.strokeStyle = 'rgba(200,200,210,.12)'; c.lineWidth = .5; c.stroke();
+  }
+  grain(c, 18, 10);
+  return TEX.char = v;
+}
+function soilTex(forest) {
+  const key = forest ? 'soilF' : 'soilP'; if (TEX[key]) return TEX[key];
+  const [v, c] = mkCv(TW, SOIL + 6), R = mulberry32(forest ? 13 : 17);
+  c.beginPath(); c.moveTo(0, SOIL + 6); for (let x = 0; x <= TW; x += 6) c.lineTo(x, 4 + Math.sin(x * .05) * 1.2 + R() * 1.6); c.lineTo(TW, SOIL + 6); c.closePath();
+  const g = c.createLinearGradient(0, 0, 0, SOIL); g.addColorStop(0, forest ? '#3f2c1f' : '#2f241d'); g.addColorStop(1, forest ? '#2c1f16' : '#211913'); c.fillStyle = g; c.fill();
+  c.save(); c.clip();
+  for (let i = 0; i < 1600; i++) { const sh = R(); c.fillStyle = sh < .5 ? `rgba(12,7,3,${.3 + R() * .4})` : `rgba(${110 + R() * 40 | 0},${76 + R() * 30 | 0},${48 + R() * 20 | 0},${.25 + R() * .35})`; ell(c, R() * TW, R() * (SOIL + 6), .4 + R() * 1.3, .4 + R() * 1); c.fill(); }
+  for (let i = 0; i < (forest ? 40 : 14); i++) { c.fillStyle = `rgb(${92 + R() * 40 | 0},${52 + R() * 20 | 0},${30 + R() * 12 | 0})`; ell(c, R() * TW, R() * SOIL, 1.5 + R() * 3, .7 + R() * 1, R() * 3); c.fill(); }   // bark bits
+  for (let i = 0; i < (forest ? 14 : 46); i++) stone(c, R() * TW, R() * SOIL, .7 + R() * 1.1, .6 + R(), 0, [196, 192, 182]);   // perlite
+  if (forest) { c.lineWidth = .45; for (let i = 0; i < 18; i++) { let x = R() * TW, y = 6 + R() * (SOIL - 10); c.strokeStyle = `rgba(190,160,120,${.25 + R() * .25})`; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (R() - .3) * 7; y += R() * 5; c.lineTo(x, y); } c.stroke(); } }
+  c.restore();
+  grain(c, 20, 12);
+  return TEX[key] = v;
+}
+function corkPat(c) {
+  if (!TEX.cork) {
+    const [v, cc] = mkCv(48, 48), R = mulberry32(19); cc.fillStyle = '#9c7650'; cc.fillRect(0, 0, 48, 48);
+    for (let i = 0; i < 260; i++) { cc.fillStyle = R() < .6 ? `rgba(58,34,16,${.25 + R() * .4})` : `rgba(226,196,150,${.2 + R() * .3})`; ell(cc, R() * 48, R() * 48, .3 + R() * 1.3, .3 + R() * .9, R() * 3); cc.fill(); }
+    grain(cc, 26, 20); TEX.cork = v;
+  }
+  const p = c.createPattern(TEX.cork, 'repeat'); if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / TK)); return p;
 }
 // teardrop jar with a slanted rim and a cork set inside the neck
 const HW = TW / 2, RIM = { lx: TCX - HW * .34, ly: TTOP + TH * .02, rx: TCX + HW * .38, ry: TTOP + TH * .09 };
@@ -675,13 +778,19 @@ function jarBody(c) {
 }
 function drawCork(c) {
   const cx = TCX, t = TTOP, h = TH, off = h * .035, ch = h * .13, my = (RIM.ly + RIM.ry) / 2;
-  const g = c.createLinearGradient(RIM.lx, 0, RIM.rx, 0); g.addColorStop(0, '#c29263'); g.addColorStop(.5, '#a8794c'); g.addColorStop(1, '#8c6139');
-  c.fillStyle = g; c.beginPath(); c.moveTo(RIM.lx - 4, RIM.ly + off); c.quadraticCurveTo(cx, t + off + 4, RIM.rx + 4, RIM.ry + off);
-  c.lineTo(RIM.rx + 8, RIM.ry + off + ch); c.quadraticCurveTo(cx, t + off + ch + 12, RIM.lx - 8, RIM.ly + off + ch); c.closePath(); c.fill();
-  c.fillStyle = '#754e2b'; ell(c, cx + HW * .02, my + off + ch + 2, HW * .35, h * .026, .09); c.fill();
-  c.fillStyle = '#cfa174'; ell(c, cx + HW * .02, my + off, HW * .33, h * .022, .09); c.fill();
-  c.fillStyle = 'rgba(70,42,18,.35)';
-  for (let i = 0; i < 18; i++) { const px = RIM.lx + 10 + ((i * 29) % (RIM.rx - RIM.lx - 15)), py = RIM.ly + off + 8 + ((i * 17) % (ch - 10)); ell(c, px, py, (i % 2) + 1, (i % 2) + 1); c.fill(); }
+  c.beginPath(); c.moveTo(RIM.lx - 4, RIM.ly + off); c.quadraticCurveTo(cx, t + off + 4, RIM.rx + 4, RIM.ry + off);
+  c.lineTo(RIM.rx + 8, RIM.ry + off + ch); c.quadraticCurveTo(cx, t + off + ch + 12, RIM.lx - 8, RIM.ly + off + ch); c.closePath();
+  c.fillStyle = corkPat(c); c.fill();
+  const g = c.createLinearGradient(RIM.lx, 0, RIM.rx, 0); g.addColorStop(0, 'rgba(255,232,196,.2)'); g.addColorStop(.45, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(18,9,2,.5)'); c.fillStyle = g; c.fill();
+  c.fillStyle = '#5a3c22'; ell(c, cx + HW * .02, my + off + ch + 2, HW * .35, h * .026, .09); c.fill();
+  ell(c, cx + HW * .02, my + off, HW * .33, h * .022, .09); c.fillStyle = corkPat(c); c.fill(); c.fillStyle = 'rgba(255,228,186,.22)'; c.fill();
+}
+function strip(c, tex, top, pad, h, yb) {   // a layer texture, cut off at yb so a filling layer never covers the one below
+  c.save(); c.beginPath(); c.rect(JX0, 0, TW, yb + 2); c.clip(); c.drawImage(tex, JX0, top - pad, TW, h); c.restore();
+}
+function streak(c, p, w, a) {   // soft reflection of the window on curved glass
+  const g = c.createLinearGradient(0, p[0][1], 0, p[3][1]); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.3, `rgba(255,255,255,${a})`); g.addColorStop(.7, `rgba(255,255,255,${a * .7})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.strokeStyle = g; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(...p[0]); c.bezierCurveTo(...p[1], ...p[2], ...p[3]); c.stroke();
 }
 function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / 650, 0, 1) : 1; }
 function hlRing(c, key, x, y, r, now) {
@@ -691,50 +800,26 @@ function hlRing(c, key, x, y, r, now) {
 function drawScene(now) {
   const c = ctx, t = now / 1000, h = new Date().getHours(), night = h >= 21 || h < 5;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
-  // wall & window
-  c.fillStyle = '#efe4cf'; c.fillRect(0, 0, CW, CH);
-  const [s1, s2] = skyCols(h); const sg = c.createLinearGradient(0, 18, 0, 400); sg.addColorStop(0, s1); sg.addColorStop(1, s2);
-  c.fillStyle = sg; c.fillRect(34, 18, 332, 390);
-  if (night) { c.fillStyle = '#fdf5d8'; ell(c, 300, 70, 16, 16); c.fill(); c.fillStyle = s1; ell(c, 308, 64, 14, 14); c.fill(); c.fillStyle = 'rgba(255,255,230,.8)'; for (const [x, y] of [[80, 60], [140, 40], [220, 90], [110, 130], [340, 150], [60, 200]]) { ell(c, x, y, 1.2, 1.2); c.fill(); } }
-  else { c.fillStyle = 'rgba(255,255,255,.7)'; for (const [x, y, w] of [[90 + (t * 2) % 60, 70, 26], [260 - (t * 1.5) % 40, 120, 20]]) { ell(c, x, y, w, w * .35); c.fill(); ell(c, x + w * .4, y - 6, w * .5, w * .3); c.fill(); } }
-  c.strokeStyle = '#fffaf0'; c.lineWidth = 9; c.strokeRect(34, 18, 332, 390); c.lineWidth = 6; c.beginPath(); c.moveTo(200, 18); c.lineTo(200, 408); c.moveTo(34, 210); c.lineTo(366, 210); c.stroke();
-  // curtains
-  const cur = S.curtain;
-  if (cur === 1) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(30, 14, 340, 398); c.fillStyle = 'rgba(255,255,255,.5)'; for (let y = 24; y < 410; y += 14) for (let x = 40 + (y % 28 ? 7 : 0); x < 365; x += 14) { ell(c, x, y, 2, 2); c.fill(); } }
-  const cw = cur === 2 ? 172 : 34;
-  for (const side of [0, 1]) {
-    c.fillStyle = '#e4a998'; const x0 = side ? 400 - cw - 18 : 18; c.fillRect(x0, 10, cw, 410);
-    c.strokeStyle = 'rgba(160,90,80,.25)'; c.lineWidth = 2; for (let x = x0 + 8; x < x0 + cw; x += 12) { c.beginPath(); c.moveTo(x, 10); c.lineTo(x + (side ? -3 : 3), 420); c.stroke(); }
-  }
-  c.fillStyle = '#b88a5c'; c.fillRect(10, 6, 380, 7);
-  // shelf
-  c.fillStyle = '#c99d6c'; c.fillRect(0, 440, CW, 40); c.fillStyle = '#ddb684'; c.fillRect(0, 436, CW, 7); c.fillStyle = 'rgba(35,45,50,.14)'; ell(c, TCX, JY1 + 3, HW * .62, 8); c.fill();
+  const mode = lightMode(h), lk = LIGHT[mode].k * (S.curtain === 2 ? .22 : S.curtain === 1 ? .72 : 1);
+  c.drawImage(roomTex(mode, S.curtain), 0, 0, CW, CH);
+  // contact shadow, and light passing through the glass onto the shelf
+  c.save(); c.translate(TCX + 8, JY1 + 1); c.scale(1, .09);
+  { const g = c.createRadialGradient(0, 0, 0, 0, 0, HW * 1.05); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-CW, -CH, CW * 2, CH * 2); }
+  c.translate(HW * .75, 40); { const g = c.createRadialGradient(0, 0, 0, 0, 0, 60); g.addColorStop(0, `rgba(205,240,200,${.16 * lk})`); g.addColorStop(1, 'rgba(205,240,200,0)'); c.fillStyle = g; c.fillRect(-80, -80, 160, 160); }
+  c.restore();
   // jar interior
   c.save(); jarBody(c);
-  { const g = c.createLinearGradient(JX0, JY0, JX1, JY1); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.25, 'rgba(235,246,248,.15)'); g.addColorStop(.75, 'rgba(215,238,242,.2)'); g.addColorStop(1, 'rgba(255,255,255,.48)'); c.fillStyle = g; c.fill(); }
+  { const g = c.createLinearGradient(JX0, 0, JX1, 0); g.addColorStop(0, 'rgba(190,222,206,.12)'); g.addColorStop(.5, 'rgba(190,222,206,.03)'); g.addColorStop(1, 'rgba(190,222,206,.08)'); c.fillStyle = g; c.fill(); }
   c.clip();
   let y = JY1; const R = mulberry32(7);
   const fg = layerF('base', now);
   if (fg > 0) {
-    const top = y - GRAVEL * fg; c.fillStyle = '#8f8a80'; c.fillRect(JX0, top, JX1 - JX0, y - top);
-    const cols = ['#b9b2a3', '#9d968a', '#c9c2b4', '#7f796f', '#d8d0c0'];
-    for (let i = 0; i < 70; i++) { const px = JX0 + R() * (JX1 - JX0), py = y - R() * GRAVEL, rx = 4 + R() * 5, ry = 3 + R() * 3, cl = cols[(R() * 5) | 0]; if (py - ry < top) continue; c.fillStyle = cl; ell(c, px, py, rx, ry, R() * 3); c.fill(); }
-    y = top;
-    if (S.design.base === 'charcoal') {
-      const ct = y - CHAR * fg; c.fillStyle = '#2e2a28'; c.fillRect(JX0, ct, JX1 - JX0, y - ct);
-      for (let i = 0; i < 40; i++) { const px = JX0 + R() * (JX1 - JX0), py = y - R() * CHAR * fg; c.fillStyle = R() < .5 ? '#1b1918' : '#4a4440'; c.beginPath(); c.moveTo(px, py - 3); c.lineTo(px + 4, py); c.lineTo(px + 1, py + 3); c.lineTo(px - 3, py + 1); c.fill(); }
-      y = ct;
-    }
+    const top = y - GRAVEL * fg; strip(c, gravelTex(), top, 6, GRAVEL + 8, y + 40); y = top;
+    if (S.design.base === 'charcoal') { const ct = y - CHAR * fg; strip(c, charTex(), ct, 4, CHAR + 6, y); y = ct; }
   }
   const fs = layerF('soil', now);
   if (fs > 0) {
-    const top = y - SOIL * fs, forest = S.design.soil === 'forest';
-    const gr = c.createLinearGradient(0, top, 0, y); gr.addColorStop(0, forest ? '#6b4a33' : '#4d3426'); gr.addColorStop(1, forest ? '#4e3424' : '#3a271c');
-    c.fillStyle = gr; c.fillRect(JX0, top, JX1 - JX0, y - top + 1);
-    for (let i = 0; i < 120; i++) { const px = JX0 + R() * (JX1 - JX0), py = top + R() * (y - top); c.fillStyle = R() < .5 ? 'rgba(255,230,200,.12)' : 'rgba(0,0,0,.15)'; ell(c, px, py, 1 + R() * 1.5, 1 + R()); c.fill(); }
-    if (forest) { c.strokeStyle = '#8a6a48'; c.lineWidth = 1.4; for (let i = 0; i < 10; i++) { const px = JX0 + 10 + R() * (JX1 - JX0 - 20), py = top + 6 + R() * (y - top - 10); c.beginPath(); c.moveTo(px, py); c.lineTo(px + 6 + R() * 6, py + (R() - .5) * 4); c.stroke(); } }
-    // root tunnels from sprites
-    c.strokeStyle = 'rgba(30,18,10,.35)'; c.lineWidth = 3;
+    const top = y - SOIL * fs; strip(c, soilTex(S.design.soil === 'forest'), top, 4, SOIL + 6, y);
   }
   const st = soilTop(), sy = st;
   // root sprites in the soil
@@ -789,6 +874,9 @@ function drawScene(now) {
     c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore(); hlRing(c, spKey(s), s.x, yy, s.baby ? 18 : 26, now);
     r.px = s.x; r.py = yy;
   });
+  // window light falling across the jar, and the glass wall seen edge-on
+  { const g = c.createLinearGradient(JX0, JY0, JX1, JY1); g.addColorStop(0, `rgba(255,246,225,${.1 * lk})`); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.24)'); c.fillStyle = g; c.fillRect(JX0, JY0, TW, TH); }
+  jarBody(c); c.lineWidth = 18; c.strokeStyle = 'rgba(6,14,10,.24)'; c.stroke(); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke();
   // fog on glass
   const img = fogCtx.createImageData(FW, FH);
   for (let i = 0; i < FW * FH; i++) { img.data[i * 4] = 238; img.data[i * 4 + 1] = 243; img.data[i * 4 + 2] = 244; img.data[i * 4 + 3] = Math.round(S.fog[i] * 205); }
@@ -804,13 +892,14 @@ function drawScene(now) {
   c.restore();
   // glass
   c.save(); jarBody(c);
-  c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,.6)'; c.stroke();
-  c.lineWidth = 2.2; c.strokeStyle = '#627d85'; c.stroke();
+  c.lineWidth = 3; c.strokeStyle = 'rgba(170,205,190,.3)'; c.stroke(); c.lineWidth = 1; c.strokeStyle = 'rgba(230,245,238,.5)'; c.stroke();
   c.beginPath(); c.moveTo(RIM.lx, RIM.ly); c.quadraticCurveTo(TCX + HW * .04, TTOP + TH * .05, RIM.rx, RIM.ry);
-  c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3.5; c.stroke(); c.strokeStyle = '#627d85'; c.lineWidth = 2; c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,.78)'; c.lineWidth = 5; c.beginPath(); c.moveTo(TCX - HW * .34, TTOP + TH * .15);
-  c.bezierCurveTo(TCX - HW * .45, TTOP + TH * .35, TCX - HW * .88, TTOP + TH * .56, TCX - HW * .84, JY1 - TH * .24); c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.78)'; ell(c, TCX - HW * .8, JY1 - TH * .17, 2.5, 2.5); c.fill();
+  c.lineCap = 'round'; c.strokeStyle = 'rgba(200,225,215,.45)'; c.lineWidth = 4; c.stroke(); c.strokeStyle = 'rgba(245,252,248,.7)'; c.lineWidth = 1.2; c.stroke();
+  const hl = .22 + .55 * lk, X = f => TCX + HW * f, Y = f => TTOP + TH * f;
+  streak(c, [[X(-.34), Y(.15)], [X(-.45), Y(.35)], [X(-.88), Y(.56)], [X(-.84), Y(.76)]], 6, hl);
+  streak(c, [[X(-.24), Y(.2)], [X(-.32), Y(.36)], [X(-.66), Y(.52)], [X(-.64), Y(.7)]], 1.8, hl * .55);
+  streak(c, [[X(.42), Y(.22)], [X(.56), Y(.34)], [X(.92), Y(.5)], [X(.86), Y(.78)]], 3, hl * .3);
+  c.beginPath(); c.moveTo(X(-.78), JY1 - 8); c.quadraticCurveTo(TCX, JY1 + 4, X(.78), JY1 - 8); c.strokeStyle = 'rgba(200,232,216,.2)'; c.lineWidth = 2.5; c.stroke();
   c.restore();
   if (showCork && lifted) {
     c.save();
@@ -818,8 +907,8 @@ function drawScene(now) {
     else { c.translate(RIM.lx, RIM.ly); c.rotate(-.3); c.translate(-RIM.lx, -RIM.ly - 34); }
     drawCork(c); c.restore();
   }
-  if (night) { c.fillStyle = 'rgba(16,24,52,.38)'; c.fillRect(0, 0, CW, CH); c.fillStyle = 'rgba(255,250,215,.07)'; ell(c, 280, 180, 140, 220); c.fill(); }
-  else if (S.curtain === 2) { c.fillStyle = 'rgba(70,45,35,.10)'; c.fillRect(0, 0, CW, CH); }
+  if (night) { c.fillStyle = 'rgba(6,12,30,.42)'; c.fillRect(0, 0, CW, CH); }
+  else if (S.curtain === 2) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, 0, CW, CH); }
 }
 function drawSprite(c, id, o = {}) {
   if (id === 'root') drawRoot(c, o); else if (id === 'dew') drawDew(c, o); else if (id === 'pebble') drawPebble(c, o);
@@ -829,7 +918,7 @@ function drawSprite(c, id, o = {}) {
 function drawIcon(cvs, id, found = true) {
   const c = cvs.getContext('2d'), S0 = cvs.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S0, S0);
   const k = S0 / 64; c.setTransform(k, 0, 0, k, 0, 0);
-  if (found) { c.fillStyle = '#f1ead9'; ell(c, 32, 32, 30, 30); c.fill(); }
+  if (found) { c.fillStyle = '#222b24'; ell(c, 32, 32, 30, 30); c.fill(); }
   const d = DEXI[id];
   const base = { v: '', baby: false, g: 1, hp: 1, t: 0 };
   c.save();
@@ -852,7 +941,7 @@ function drawIcon(cvs, id, found = true) {
     else if (id === 'm_gen3') { [[18, 40, true], [32, 36, false], [46, 40, true]].forEach(([x, y, b]) => { c.save(); c.translate(x, y); drawDew(c, { baby: b }); c.restore(); }); }
   }
   c.restore();
-  if (!found) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#7a7160'; c.fillRect(0, 0, S0, S0); c.globalCompositeOperation = 'source-over'; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#e8e1d0'; ell(c, 32, 32, 30, 30); c.globalCompositeOperation = 'destination-over'; c.fill(); c.globalCompositeOperation = 'source-over'; }
+  if (!found) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = '#4b5548'; c.fillRect(0, 0, S0, S0); c.globalCompositeOperation = 'source-over'; c.setTransform(k, 0, 0, k, 0, 0); c.fillStyle = '#1b221d'; ell(c, 32, 32, 30, 30); c.globalCompositeOperation = 'destination-over'; c.fill(); c.globalCompositeOperation = 'source-over'; }
 }
 function drawThumbs() { document.querySelectorAll('canvas[data-icon]').forEach(el => drawIcon(el, el.dataset.icon, el.dataset.found !== '0')); }
 
@@ -929,7 +1018,7 @@ function renderShelf() {
 }
 function renderFeed() {
   const ids = Object.keys(S.dex).sort((a, b) => S.dex[b].ts - S.dex[a].ts).slice(0, 12);
-  $('#feed').innerHTML = ids.length ? ids.map(id => `<li><button data-dex="${id}">${{ plant: '🌿', spirit: '✨', guest: '🍄', moment: '📷' }[DEXI[id].cat]} ${esc(nm(DEXI[id]))}<span>${TR(S.dex[id].d + '일째', 'day ' + S.dex[id].d)}</span></button></li>`).join('') : `<li class="muted">${TR('아직 없어요.', 'Nothing yet.')}</li>`;
+  $('#feed').innerHTML = ids.length ? ids.map(id => `<li><button data-dex="${id}">${{ plant: '🌿', spirit: '✨', guest: '🍄', moment: '📷', deco: '🪨' }[DEXI[id].cat]} ${esc(nm(DEXI[id]))}<span>${TR(S.dex[id].d + '일째', 'day ' + S.dex[id].d)}</span></button></li>`).join('') : `<li class="muted">${TR('아직 없어요.', 'Nothing yet.')}</li>`;
 }
 const STAGES = [
   ['build', '병 만들기', 'Build the jar', () => S.phase !== 'design'],
@@ -958,10 +1047,10 @@ function renderSpecies() {
 }
 function renderChart() {
   const cvs = $('#chart'), c = cvs.getContext('2d'), W = cvs.width, H = cvs.height, h = S.hist || [];
-  c.clearRect(0, 0, W, H); c.strokeStyle = '#eadfca'; c.lineWidth = 1; for (const y of [.25, .5, .75]) { c.beginPath(); c.moveTo(0, H * y); c.lineTo(W, H * y); c.stroke(); }
+  c.clearRect(0, 0, W, H); c.strokeStyle = '#26302a'; c.lineWidth = 1; for (const y of [.25, .5, .75]) { c.beginPath(); c.moveTo(0, H * y); c.lineTo(W, H * y); c.stroke(); }
   const ser = [[0, '#5b9bd5'], [1, '#b9a27e'], [2, '#5d8f45']];
   if (h.length > 1) ser.forEach(([k, col]) => { c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); h.forEach((v, i) => { const x = i / (h.length - 1) * W, y = H - 6 - v[k] / 100 * (H - 12); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
-  else { c.fillStyle = '#b3a990'; c.font = '24px sans-serif'; c.fillText(TR('기록이 쌓이면 그래프가 그려져요', 'The graph fills in as time passes'), 16, H / 2); }
+  else { c.fillStyle = '#5f6a5e'; c.font = '24px sans-serif'; c.fillText(TR('기록이 쌓이면 그래프가 그려져요', 'The graph fills in as time passes'), 16, H / 2); }
   $('#legend').innerHTML = `<span><i style="background:#5b9bd5"></i>${TR('습도', 'Humidity')}</span><span><i style="background:#b9a27e"></i>${TR('곰팡이', 'Mold')}</span><span><i style="background:#5d8f45"></i>${TR('양분', 'Nutrients')}</span><span style="margin-left:auto">${TR('최근 병 속 4일', 'last 4 jar days')}</span>`;
 }
 function renderLog() {
