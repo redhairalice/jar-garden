@@ -37,31 +37,72 @@ body { min-height: 100svh; padding: env(safe-area-inset-top) env(safe-area-inset
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: .45; cursor: default; }
-#app { max-width: 520px; margin: 0 auto; padding: 8px 16px 18px; display: flex; flex-direction: column; gap: 8px; }
-header { display: flex; align-items: center; gap: 8px; }
-header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.3px; }
-header .sub { font-size: 12.5px; color: var(--muted); }
-header .grow { flex: 1; min-width: 0; }
-.pill { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 14px; }
-.icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 800; display: grid; place-items: center; }
-#stage { position: relative; width: 100%; max-width: calc((100svh - 300px) * 400 / 480); min-width: 240px; margin: 0 auto; }
+html, body { height: 100%; }
+#app { min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--card); }
+.brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; }
+.brand .sub { font-size: 12.5px; color: var(--muted); }
+.spacer { flex: 1; }
+.clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.clock .lbl { font-size: 11.5px; color: var(--muted); }
+.clock .val { font-weight: 800; font-size: 14px; }
+.pill { display: inline-flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 14px; }
+.icon-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); font-size: 13px; font-weight: 800; display: grid; place-items: center; flex: 0 0 auto; }
+.btn { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 800; font-size: 13.5px; }
+.btn.primary { background: var(--moss); color: #fff; border-color: var(--moss); }
+.btn.hl { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212, 123, 72, .25); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(212, 123, 72, .12); } }
+.main { display: grid; grid-template-columns: 240px minmax(0, 1fr) 330px; min-height: 0; }
+.roster, .side { background: var(--card); padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.roster { border-right: 1px solid var(--line); }
+.side { border-left: 1px solid var(--line); }
+h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 800; letter-spacing: .2px; }
+.mapcol { padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.maphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pname { font-size: 18px; font-weight: 800; }
+.psub { color: var(--muted); font-size: 13px; }
+#stage { position: relative; width: 100%; max-width: calc((100svh - 190px) * 400 / 480); min-width: 240px; margin: 0 auto; }
 #cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #efe5d2; box-shadow: 0 2px 0 var(--line); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.controls[hidden] { display: none; }
+.ctl-label { font-size: 12px; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.seg button { padding: 6px 11px; font-size: 13px; }
+.seg button.on { background: var(--ink); color: var(--card); }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px 8px; }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile .v { font-size: 18px; font-weight: 800; line-height: 1.3; }
+.tile .bar { position: relative; height: 6px; border-radius: 3px; background: #ebe1cc; margin-top: 4px; overflow: hidden; }
+.tile .band { position: absolute; top: 0; bottom: 0; background: #cfe3bb; }
+.tile .fill { position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
+.jtile { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; text-align: left; width: 100%; font-size: 13px; color: var(--muted); }
+.jtile b { display: block; color: var(--ink); font-size: 14px; }
+.jtile.cur { border-color: var(--moss); background: var(--moss-soft); }
+.jtile .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--paper); display: grid; place-items: center; font-size: 24px; }
+.feed { list-style: none; margin: 0; padding: 0; }
+.feed li button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 6px 4px; border-bottom: 1px dashed var(--line); font-size: 13px; align-items: center; }
+.feed li span { color: var(--muted); font-size: 11.5px; margin-left: auto; white-space: nowrap; }
+.stages { list-style: none; margin: 0; padding: 0; }
+.stages li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); padding: 3px 0; }
+.stages .pip { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #cfc3a9; background: var(--card); }
+.stages li.done { color: var(--ink); }
+.stages li.done .pip { background: var(--moss); border-color: var(--moss); }
+.stages li small { font-size: 11.5px; color: var(--muted); }
+.sp { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 8px; width: 100%; text-align: left; font-size: 13px; }
+.sp:hover, .sp.on { background: var(--paper); }
+.sp i { width: 10px; height: 10px; border-radius: 50%; }
+.sp span { color: var(--muted); font-size: 12px; }
+#chart { width: 100%; height: 110px; display: block; }
+.legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+@media (min-width: 1101px) { #app { height: 100%; } .roster, .side { overflow-y: auto; } .main { overflow: hidden; } }
+@media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 320px; } .roster { grid-column: 1 / -1; grid-row: 2; border-right: 0; border-top: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; } .roster > div { flex: 1 1 260px; } }
+@media (max-width: 760px) { .main { grid-template-columns: 1fr; } .mapcol { order: 0; } .side { order: 1; } .roster { order: 2; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .roster { grid-row: auto; } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } }
 #guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(255, 250, 240, .95); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(80, 60, 30, .12); }
 #guide[hidden] { display: none; }
 #bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
 #bubble[hidden] { display: none; }
-#gauges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.gauge { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 5px 8px 6px; font-size: 12px; }
-.gauge .top { display: flex; justify-content: space-between; color: var(--muted); }
-.gauge .top b { color: var(--ink); font-weight: 800; }
-.gauge .bar { position: relative; height: 6px; border-radius: 3px; background: #efe6d3; margin-top: 4px; overflow: hidden; }
-.gauge .band { position: absolute; top: 0; bottom: 0; background: #d5e6c4; }
-.gauge .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: var(--ink); transform: translateX(-50%); }
-#actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.act { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 7px 2px 6px; font-size: 12.5px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.act .em { font-size: 20px; line-height: 1.1; }
-.act.hl { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212, 123, 72, .25); animation: pulse 1.4s infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(212, 123, 72, .12); } }
 #design { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px; }
 #design h2 { font-size: 15px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
 #design h2 small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
@@ -71,10 +112,7 @@ header .grow { flex: 1; min-width: 0; }
 .opt.on { border-color: var(--moss); background: var(--moss-soft); }
 .big { width: 100%; margin-top: 10px; background: var(--moss); color: #fff; border-radius: 14px; padding: 11px; font-size: 16px; font-weight: 800; }
 .ghost { width: 100%; margin-top: 6px; color: var(--muted); font-size: 13px; padding: 4px; }
-#shelf { display: flex; gap: 6px; overflow-x: auto; }
-.jarchip { flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 5px 10px; font-size: 12.5px; color: var(--muted); }
-.jarchip.cur { color: var(--ink); border-color: var(--moss); }
-footer { text-align: center; font-size: 11.5px; color: var(--muted); padding-top: 4px; }
+footer { text-align: center; font-size: 11.5px; color: var(--muted); padding: 8px; border-top: 1px solid var(--line); }
 footer button { text-decoration: underline; color: var(--muted); font-size: 11.5px; }
 /* sheets */
 #back { position: fixed; inset: 0; background: rgba(50, 40, 25, .35); z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
@@ -119,21 +157,37 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
 </head>
 <body>
 <div id="app">
-  <header>
-    <div class="grow"><h1 id="title">병 속 정원</h1><div class="sub" id="sub"></div></div>
+  <header class="topbar">
+    <div class="brand"><h1 id="title">병 속 정원</h1><div class="sub" id="sub"></div></div>
+    <div class="spacer"></div>
+    <div class="clock"><span class="lbl" id="clockL"></span><span class="val" id="clock"></span></div>
     <span class="pill" id="coins" title="coins">🪙 0</span>
     <button class="icon-btn" id="btnLang" aria-label="language">EN</button>
     <button class="icon-btn" id="btnHelp" aria-label="help">?</button>
   </header>
-  <div id="stage">
-    <canvas id="cv" width="400" height="480"></canvas>
-    <div id="guide" hidden></div>
-    <div id="bubble" hidden></div>
+  <div class="main">
+    <nav class="roster">
+      <div><h3 id="hShelf"></h3><div id="shelf"></div></div>
+      <div><h3 id="hFeed"></h3><ol class="feed" id="feed"></ol></div>
+    </nav>
+    <div class="mapcol">
+      <div class="maphead"><span class="pname" id="pName"></span><span class="psub" id="pSub"></span></div>
+      <div id="stage">
+        <canvas id="cv" width="400" height="480"></canvas>
+        <div id="guide" hidden></div>
+        <div id="bubble" hidden></div>
+      </div>
+      <div id="design" hidden></div>
+      <div class="controls" id="controls"></div>
+    </div>
+    <aside class="side" id="side">
+      <div><h3 id="hState"></h3><div class="tiles2" id="gauges"></div></div>
+      <div><h3 id="hStages"></h3><ol class="stages" id="stages"></ol></div>
+      <div><h3 id="hLife"></h3><div id="splist"></div></div>
+      <div><h3 id="hChart"></h3><canvas id="chart" width="600" height="220"></canvas><div class="legend" id="legend"></div></div>
+      <div><h3 id="hLog"></h3><ul class="log" id="log"></ul></div>
+    </aside>
   </div>
-  <div id="design" hidden></div>
-  <div id="gauges"></div>
-  <div id="actions"></div>
-  <div id="shelf"></div>
   <footer>© 2026 빨간머리앨 · <button id="btnTerms"></button></footer>
 </div>
 <div id="back" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -338,6 +392,7 @@ function tick(ts) {
   if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
     S.flags.violet = 1; addPlant('violet', .15); log('숲 흙에서 제비꽃 싹이 텄어요!', 'A violet sprouted from the forest soil!'); discover('violet');
   }
+  (S.hist = S.hist || []).push([Math.round(S.H), Math.round(S.M), Math.round(S.N)]); if (S.hist.length > 96) S.hist.shift();
   S.jh++;
 }
 function nm2(s, lang) { const id = s.v ? { pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[s.v] : s.k; const d = DEXI[id]; return lang ? d[lang] : nm(d); }
@@ -608,6 +663,10 @@ function drawCork(c) {
   for (let i = 0; i < 18; i++) { const px = RIM.lx + 10 + ((i * 29) % (RIM.rx - RIM.lx - 15)), py = RIM.ly + off + 8 + ((i * 17) % (ch - 10)); ell(c, px, py, (i % 2) + 1, (i % 2) + 1); c.fill(); }
 }
 function layerF(key, now) { if (!S.design[key]) return 0; const t = fx.fill[key]; return t ? clamp((now - t) / 650, 0, 1) : 1; }
+function hlRing(c, key, x, y, r, now) {
+  if (!fx.hl || fx.hl.k !== key) return; if (now > fx.hl.until) { fx.hl = null; renderSpecies(); return; }
+  c.save(); c.strokeStyle = 'rgba(226,169,59,.95)'; c.lineWidth = 2.5; c.setLineDash([5, 4]); c.lineDashOffset = -now / 60; ell(c, x, y, r, r); c.stroke(); c.restore();
+}
 function drawScene(now) {
   const c = ctx, t = now / 1000, h = new Date().getHours(), night = h >= 21 || h < 5;
   c.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -663,21 +722,21 @@ function drawScene(now) {
     let r = RT.get(s); if (!r) { r = { ph: Math.random() * 6, hop: 0 }; RT.set(s, r); }
     const peek = Math.max(0, Math.sin(t * .5 + r.ph)) ** 3, yy = sy + 32 - peek * 12 - r.hop;
     c.fillStyle = 'rgba(30,18,10,.55)'; ell(c, s.x, yy + 1, 19 * (s.baby ? .7 : 1), 18 * (s.baby ? .7 : 1)); c.fill();
-    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t }); c.restore();
+    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t }); c.restore(); hlRing(c, spKey(s), s.x, yy, s.baby ? 18 : 24, now);
     r.px = s.x; r.py = yy;
   });
   // litter, mold
   const LR = mulberry32(3); for (let i = 0; i < Math.min(9, Math.floor(S.litter * 3)); i++) leaf(c, 80 + LR() * 240, sy - 1, 7, 3, LR() * 3, ['#b5793d', '#c99a4a', '#9a6a3a'][i % 3]);
   S.mold.forEach(m => drawMoldSpot(c, m.x, sy - 3, m.r * 1.3));
   // plants
-  S.plants.forEach(p => { if (p.id.startsWith('moss')) return; c.save(); c.translate(p.x, sy); c.scale(SPR, SPR); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); });
+  S.plants.forEach(p => { if (p.id.startsWith('moss')) return; c.save(); c.translate(p.x, sy); c.scale(SPR, SPR); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); hlRing(c, p.id, p.x, sy - 30, 34, now); });
   const fm = layerF('moss', now), mosses = S.plants.filter(p => p.id.startsWith('moss'));
   if (fm > 0) {
     const ids = mosses.length ? mosses : [{ id: S.design.moss, g: .25, hp: 1 }];
     const span = (JX1 - JX0 - 8) / ids.length;
     ids.forEach((p, i) => { c.save(); c.translate(JX0 + 4 + span * (i + .5), sy + 2); c.scale(1.2, 1.25 * fm); drawMossTuft(c, p.id, span / 1.2, p.g, p.hp, 11 + i); c.restore(); });
   }
-  S.mush.forEach(m => { c.save(); c.translate(m.x, sy - 2); c.scale(SPR, SPR); drawMush(c, m.id); c.restore(); });
+  S.mush.forEach(m => { c.save(); c.translate(m.x, sy - 2); c.scale(SPR, SPR); drawMush(c, m.id); c.restore(); hlRing(c, m.id, m.x, sy - 16, 20, now); });
   // dew puffs & rolies
   S.sp.forEach(s => {
     if (s.k === 'root') return;
@@ -687,7 +746,7 @@ function drawScene(now) {
     if (s.k === 'dew') yy = sy - 24 - (night ? 0 : Math.abs(Math.sin(t * 2.6 + r.ph)) * (s.baby ? 6 : 16)) - r.hop;
     else yy = sy - 12 - r.hop;
     r.hop *= .9;
-    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore();
+    c.save(); c.translate(s.x, yy); c.scale(SPR, SPR); drawSprite(c, s.k, { baby: s.baby, v: s.v, sleep: night, t, dir: r.vx < 0 ? -1 : 1 }); c.restore(); hlRing(c, spKey(s), s.x, yy, s.baby ? 18 : 26, now);
     r.px = s.x; r.py = yy;
   });
   // fog on glass
@@ -797,30 +856,74 @@ function say(text, x, y) {
 function guide(text) { const g = $('#guide'); if (!text) { g.hidden = true; S.guide = null; return; } S.guide = text; g.textContent = text; g.hidden = false; }
 function renderHeader() {
   $('#title').textContent = TR('병 속 정원', 'Jar Garden'); document.title = TR('병 속 정원', 'Jar Garden'); document.documentElement.lang = LANG;
-  $('#sub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : TR('숲속 이끼 병 · ' + jarDay() + '일째', 'Mossy Forest Jar · day ' + jarDay());
+  $('#sub').textContent = TR('창가 선반 위 작은 숲', 'A tiny forest on the windowsill');
+  $('#clockL').textContent = TR('병 속 시간', 'Jar time');
+  $('#clock').textContent = S.phase === 'design' ? '–' : TR(jarDay() + '일째 · ' + (S.jh % 24) + '시', 'Day ' + jarDay() + ' · ' + (S.jh % 24) + 'h');
+  $('#pName').textContent = TR('숲속 이끼 병', 'Mossy Forest Jar');
+  $('#pSub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : S.phase === 'intro' ? TR('첫 관찰 · 시간이 빠르게 흘러요', 'First look · time runs fast') : TR(jarDay() + '일째 · 병 속 하루 = 실제 2시간', 'Day ' + jarDay() + ' · 1 jar day = 2 real hours');
   $('#coins').textContent = '🪙 ' + S.coins;
   $('#btnLang').textContent = LANG === 'en' ? '한' : 'EN';
   $('#btnTerms').textContent = TR('이용 안내', 'Terms of use');
+  const H = { hShelf: ['선반', 'Shelf'], hFeed: ['새로 발견', 'Discoveries'], hState: ['이 병의 현재 상태', 'This jar now'], hStages: ['진행 단계', 'Milestones'], hLife: ['병 속 식구', 'Who lives here'], hChart: ['습도 · 곰팡이 · 양분', 'Humidity · mold · food'], hLog: ['이 병의 기록', 'Jar journal'] };
+  for (const k in H) $('#' + k).textContent = TR(...H[k]);
 }
 function renderGauges() {
   const el = $('#gauges');
-  if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
   const L = Math.round(lightAt(Date.now()));
-  const g = [[TR('습도', 'Humid'), S.H, [65, 92], Math.round(S.H) + '%'], [TR('빛', 'Light'), L, [40, 80], L < 10 ? TR('밤', 'night') : L + ''], [TR('곰팡이', 'Mold'), S.M, [0, 15], Math.round(S.M) + ''], [TR('양분', 'Food'), S.N, [30, 90], Math.round(S.N) + '']];
-  el.innerHTML = g.map(([n, v, [a, b], txt]) => `<div class="gauge"><div class="top">${n}<b>${txt}</b></div><div class="bar"><div class="band" style="left:${a}%;width:${b - a}%"></div><div class="fill" style="left:${clamp(v, 1, 99)}%"></div></div></div>`).join('');
+  const g = [[TR('습도', 'Humidity'), S.H, [65, 92], Math.round(S.H) + '%'], [TR('빛', 'Light'), L, [40, 80], L < 10 ? TR('밤', 'night') : L + ''], [TR('곰팡이', 'Mold'), S.M, [0, 15], Math.round(S.M) + ''], [TR('양분', 'Nutrients'), S.N, [30, 90], Math.round(S.N) + '']];
+  el.innerHTML = g.map(([n, v, [a, b], txt]) => `<div class="tile"><div class="k">${n}</div><div class="v">${S.phase === 'design' ? '–' : txt}</div><div class="bar"><div class="band" style="left:${a}%;width:${b - a}%"></div>${S.phase === 'design' ? '' : `<div class="fill" style="left:${clamp(v, 1, 99)}%"></div>`}</div></div>`).join('');
 }
 function renderActions() {
-  const el = $('#actions');
+  const el = $('#controls');
   if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
-  const nDex = Object.keys(S.dex).length;
-  const acts = [['curtain', '🪟', TR('커튼', 'Curtain') + '<br><small>' + nm(CURTAIN[S.curtain]) + '</small>'], ['vent', '🌬️', TR('환기', 'Air out')], ['shop', '🌱', TR('가게', 'Shop')], ['dex', '📖', TR('도감', 'Guide') + '<br><small>' + nDex + '/' + DEX.length + '</small>'], ['log', '📝', TR('일지', 'Journal')]];
-  el.innerHTML = acts.map(([id, em, l]) => `<button class="act${S.intro.pause === 'shop' && id === 'shop' ? ' hl' : ''}" data-act="${id}"><span class="em">${em}</span><span>${l}</span></button>`).join('');
+  el.innerHTML = `<span class="ctl-label">${TR('커튼', 'Curtain')}</span><div class="seg">${CURTAIN.map((c, i) => `<button class="${S.curtain === i ? 'on' : ''}" data-cur="${i}">${nm(c)}</button>`).join('')}</div>
+    <button class="btn" data-act="vent">🌬️ ${TR('환기', 'Air out')}</button>
+    <button class="btn primary${S.intro.pause === 'shop' ? ' hl' : ''}" data-act="shop">🌱 ${TR('가게', 'Shop')}</button>
+    <button class="btn" data-act="dex">📖 ${TR('도감', 'Guide')} ${Object.keys(S.dex).length}/${DEX.length}</button>`;
 }
 function renderShelf() {
-  const el = $('#shelf'); if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
-  el.innerHTML = `<span class="jarchip cur">🫙 ${TR('숲속 이끼 병', 'Mossy Forest')}</span>` +
-    `<span class="jarchip">${S.flags.jar2 ? '🌼 ' + TR('화사한 꽃밭 · 다음 업데이트', 'Flower Meadow · next update') : '🔒 ' + TR('화사한 꽃밭 · 사흘째에 열려요', 'Flower Meadow · opens on day 3')}</span>` +
-    `<span class="jarchip">🔒 ${TR('밤의 숲', 'Night Forest')}</span>`;
+  $('#shelf').innerHTML = `<button class="jtile cur"><span class="ic">🫙</span><span><b>${TR('숲속 이끼 병', 'Mossy Forest')}</b>${S.phase === 'design' ? TR('만드는 중', 'Being built') : TR(jarDay() + '일째 · 식구 ' + S.sp.length, 'Day ' + jarDay() + ' · ' + S.sp.length + ' sprites')}</span></button>
+    <button class="jtile" disabled><span class="ic">${S.flags.jar2 ? '🌼' : '🔒'}</span><span><b>${TR('화사한 꽃밭', 'Flower Meadow')}</b>${S.flags.jar2 ? TR('다음 업데이트에서 만들어요', 'Coming next update') : TR('사흘째에 열려요', 'Opens on day 3')}</span></button>
+    <button class="jtile" disabled><span class="ic">🔒</span><span><b>${TR('신비한 밤의 숲', 'Night Forest')}</b>${TR('준비 중', 'Coming later')}</span></button>`;
+}
+function renderFeed() {
+  const ids = Object.keys(S.dex).sort((a, b) => S.dex[b].ts - S.dex[a].ts).slice(0, 12);
+  $('#feed').innerHTML = ids.length ? ids.map(id => `<li><button data-dex="${id}">${{ plant: '🌿', spirit: '✨', guest: '🍄', moment: '📷' }[DEXI[id].cat]} ${esc(nm(DEXI[id]))}<span>${TR(S.dex[id].d + '일째', 'day ' + S.dex[id].d)}</span></button></li>`).join('') : `<li class="muted">${TR('아직 없어요.', 'Nothing yet.')}</li>`;
+}
+const STAGES = [
+  ['build', '병 만들기', 'Build the jar', () => S.phase !== 'design'],
+  ['m_fog', '첫 결로 닦기', 'Wipe the first fog', () => S.dex.m_fog],
+  ['dew', '첫 손님 정령', 'First visiting sprite', () => S.dex.dew],
+  ['pebble', '가게에서 첫 입양', 'First adoption', () => S.dex.pebble],
+  ['baby', '아기 정령 탄생', 'A baby sprite', () => S.dex.root_baby || S.dex.dew_baby || S.dex.pebble_baby],
+  ['m_gen3', '3세대 탄생', 'Third generation', () => S.dex.m_gen3],
+  ['d10', '10일 유지', 'Keep it 10 days', () => S.phase !== 'design' && jarDay() >= 10],
+  ['d30', '30일 유지', 'Keep it 30 days', () => S.phase !== 'design' && jarDay() >= 30],
+];
+function renderStages() {
+  $('#stages').innerHTML = STAGES.map(([id, ko, en, f]) => { const d = f(), day = d && d.d; return `<li class="${d ? 'done' : ''}"><span class="pip"></span><span>${TR(ko, en)}</span><small>${day ? TR(day + '일째', 'day ' + day) : d ? '✓' : ''}</small></li>`; }).join('');
+}
+const SPCOL = { root: '#e8c99a', dew: '#cfd8dc', pebble: '#a9a297', dew_pink: '#f4a9c4', pebble_acorn: '#b6824a', root_bud: '#f29bb5' };
+function spKey(s) { return s.v ? { pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[s.v] : s.baby ? s.k + '_baby' : s.k; }
+function renderSpecies() {
+  const rows = new Map();
+  const add = (key, col, extra) => { const r = rows.get(key) || { n: 0, col, extra }; r.n++; rows.set(key, r); };
+  S.sp.forEach(s => add(spKey(s), SPCOL[spKey(s)] || SPCOL[s.k]));
+  S.plants.forEach(p => add(p.id, '#6fa34f', Math.round(p.g * 100) + '%'));
+  S.mush.forEach(m => add(m.id, '#d59a5c'));
+  $('#splist').innerHTML = rows.size ? [...rows].map(([k, r]) => `<button class="sp${fx.hl && fx.hl.k === k ? ' on' : ''}" data-sp="${k}"><i style="background:${r.col}"></i>${esc(nm(DEXI[k]))}<span>${r.extra ? TR('자람 ', 'grown ') + r.extra : '×' + r.n}</span></button>`).join('')
+    : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
+}
+function renderChart() {
+  const cvs = $('#chart'), c = cvs.getContext('2d'), W = cvs.width, H = cvs.height, h = S.hist || [];
+  c.clearRect(0, 0, W, H); c.strokeStyle = '#eadfca'; c.lineWidth = 1; for (const y of [.25, .5, .75]) { c.beginPath(); c.moveTo(0, H * y); c.lineTo(W, H * y); c.stroke(); }
+  const ser = [[0, '#5b9bd5'], [1, '#b9a27e'], [2, '#5d8f45']];
+  if (h.length > 1) ser.forEach(([k, col]) => { c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); h.forEach((v, i) => { const x = i / (h.length - 1) * W, y = H - 6 - v[k] / 100 * (H - 12); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
+  else { c.fillStyle = '#b3a990'; c.font = '24px sans-serif'; c.fillText(TR('기록이 쌓이면 그래프가 그려져요', 'The graph fills in as time passes'), 16, H / 2); }
+  $('#legend').innerHTML = `<span><i style="background:#5b9bd5"></i>${TR('습도', 'Humidity')}</span><span><i style="background:#b9a27e"></i>${TR('곰팡이', 'Mold')}</span><span><i style="background:#5d8f45"></i>${TR('양분', 'Nutrients')}</span><span style="margin-left:auto">${TR('최근 병 속 4일', 'last 4 jar days')}</span>`;
+}
+function renderLog() {
+  $('#log').innerHTML = S.log.slice(0, 40).map(l => `<li><span>${TR(l.d + '일째', 'Day ' + l.d)}</span>${esc(LANG === 'en' ? l.en : l.ko)}</li>`).join('') || `<li class="muted">${TR('아직 기록이 없어요.', 'Nothing yet.')}</li>`;
 }
 function renderDesign() {
   const el = $('#design');
@@ -834,7 +937,7 @@ function renderDesign() {
   const d = DESIGN[S.step];
   el.innerHTML = `<h2>${nm(d)}<small>${S.step + 1} / 3</small></h2><div class="opts">${d.opts.map(o => `<button class="opt${S.design[d.key] === o.v ? ' on' : ''}" data-opt="${o.v}"><b>${nm(o)}</b>${LANG === 'en' ? o.de : o.dk}</button>`).join('')}</div>`;
 }
-function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
+function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); renderFeed(); renderStages(); renderSpecies(); renderChart(); renderLog(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
 
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -845,6 +948,8 @@ document.addEventListener('click', e => {
   if (t.id === 'redo') { S.design = {}; S.step = 0; fx.fill = {}; renderAll(); save(); return; }
   if (t.id === 'closeLid') return closeLid();
   if (t.dataset.act) return doAct(t.dataset.act);
+  if (t.dataset.cur) { S.curtain = +t.dataset.cur; log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); renderAll(); save(); return; }
+  if (t.dataset.sp) { fx.hl = fx.hl && fx.hl.k === t.dataset.sp ? null : { k: t.dataset.sp, until: performance.now() + 4000 }; renderSpecies(); return; }
   if (t.dataset.close !== undefined) return closeSheet();
   if (t.dataset.buy) return buy(t.dataset.buy);
   if (t.dataset.tab) { dexTab = t.dataset.tab; return openDex(); }
@@ -967,7 +1072,7 @@ function step() {
     while (now - S.lastReal >= HOUR_MS) { tick(S.lastReal + HOUR_MS); S.lastReal += HOUR_MS; did = true; }
     checkMilestones();
     if (did) { renderAll(); save(); }
-    else if (now % 5000 < 300) renderGauges();
+    else if (now % 5000 < 300) { renderGauges(); renderHeader(); }
   }
 }
 function frame(t) { try { drawScene(t); } catch (e) { console.error(e); } requestAnimationFrame(frame); }
