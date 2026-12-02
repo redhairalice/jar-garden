@@ -301,6 +301,17 @@ function drawImg(c, id, x, y, k = 1, variant = 0, rot = 0) {   // bottom-center 
   const z = IMG_SIZE[id] || { h: 80 }, ar = im.naturalWidth / im.naturalHeight, w = (z.w || z.h * ar) * k, h = w / ar;
   c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.drawImage(im, -w / 2, -h, w, h); c.restore(); return h;
 }
+function drawMossCushion(c, x, y, k, variant, seed) {   // a low, naturally rounded moss cushion, tucked into the carpet
+  const im = IMGS[imgPath('moss_silk', variant)]; if (!im || !im.naturalWidth) return;
+  const w = 78 * k, h = 56 * k, r = mulberry32(seed), pts = [];
+  for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2, bump = .91 + .045 * Math.sin(a * 3 + seed) + .025 * Math.sin(a * 5 + seed * .7) + (r() - .5) * .025;
+    pts.push([Math.cos(a) * w * .5 * bump, -h * .52 + Math.sin(a) * h * .5 * bump]);
+  }
+  c.save(); c.translate(x, y); c.beginPath();
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], n = pts[(i + 1) % pts.length], mx = (p[0] + n[0]) / 2, my = (p[1] + n[1]) / 2; if (!i) c.moveTo(mx, my); c.quadraticCurveTo(p[0], p[1], mx, my); }
+  c.closePath(); c.clip(); c.drawImage(im, -w / 2, -h * 1.04, w, h * 1.04); c.restore();
+}
 
 // ================= encyclopedia =================
 const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['guest', '버섯과 손님', 'Visitors'], ['moment', '순간', 'Moments'], ['deco', '소품', 'Decor']];
@@ -863,18 +874,21 @@ function pat(c, key, ky = 1, scale = 1, rot = 0) {   // a broad photo patch; one
 function roomTex(mode, cur) {   // the wall far behind and the wooden table the jar stands on, seen from above
   const th = theme(), key = 'room' + th.id + mode + cur; if (TEX[key]) return TEX[key];
   setLight(th);
-  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * LIT.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 58, dir = LIT.dir;
+  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * LIT.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 150, dir = LIT.dir;
   const glow = L.glow.map((x, i) => x * .75 + LIT.glow[i] * .25 | 0), rgba = (a, al) => `rgba(${a.join(',')},${al})`;
   // wall band with the window, thrown well out of focus (mirrored when the light comes from the right)
   const [wv, wc] = mkCv(CW, HZ + 40);
   wc.fillStyle = th.palette.background; wc.fillRect(0, 0, CW, HZ + 40);
   if (dir < 0) { wc.translate(CW, 0); wc.scale(-1, 1); }
-  wc.fillStyle = rgba(glow, .25 + .7 * k); wc.fillRect(10, -10, 220, HZ + 10);
-  if (cur < 2) for (let i = 0; i < 40; i++) { wc.fillStyle = `rgba(${L.out[i % 4]},${.5 + R() * .4})`; ell(wc, 10 + R() * 220, R() * HZ, 8 + R() * 22, 6 + R() * 14); wc.fill(); }
-  wc.fillStyle = th.palette.background; wc.fillRect(116, -10, 10, HZ + 10);
+  wc.fillStyle = rgba(glow, .35 + .7 * k); wc.fillRect(8, -10, 264, HZ + 10);
+  if (cur < 2) for (let i = 0; i < 52; i++) { wc.fillStyle = `rgba(${L.out[i % 4]},${.5 + R() * .4})`; ell(wc, 12 + R() * 250, R() * HZ, 8 + R() * 22, 6 + R() * 14); wc.fill(); }
+  // a recognizable, softly blurred window frame behind the jar
+  wc.fillStyle = 'rgba(224,215,194,.58)'; wc.fillRect(4, -10, 7, HZ + 10); wc.fillRect(269, -10, 7, HZ + 10);
+  wc.fillStyle = th.palette.background; wc.fillRect(132, -10, 8, HZ + 10);
+  wc.fillStyle = 'rgba(224,215,194,.48)'; wc.fillRect(8, 24, 264, 5); wc.fillRect(8, HZ - 7, 264, 8);
   if (cur === 1) { wc.fillStyle = 'rgba(236,232,222,.55)'; wc.fillRect(0, -10, 240, HZ + 10); }
   if (cur === 2) for (let x = 0; x < 250; x += 14) { wc.fillStyle = x % 28 ? '#4a4237' : '#3b342b'; wc.fillRect(x, -10, 14, HZ + 10); }
-  blur(wc, 18); c.drawImage(wv, 0, 0, CW, HZ + 40);
+  blur(wc, 8); c.drawImage(wv, 0, 0, CW, HZ + 40);
   // table: planks run left to right; grain spreads out toward the viewer
   let g = c.createLinearGradient(0, HZ, 0, CH); g.addColorStop(0, '#2a1e15'); g.addColorStop(.4, '#43301f'); g.addColorStop(1, '#5a4129'); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
   const py = s => HZ + (CH - HZ) * s ** 1.35;
@@ -884,7 +898,19 @@ function roomTex(mode, cur) {   // the wall far behind and the wooden table the 
   }
   for (const s of [.16, .38, .64, .93]) { c.fillStyle = 'rgba(8,4,1,.55)'; c.fillRect(0, py(s), CW, .6 + s * 1.4); c.fillStyle = 'rgba(255,220,170,.06)'; c.fillRect(0, py(s) + 1 + s * 1.4, CW, .8); }
   // pool of window light on the table
-  const lx = dir > 0 ? 60 : CW - 60; g = c.createRadialGradient(lx, 120, 10, lx + 20 * dir, 150, 300); g.addColorStop(0, rgba(glow, .3 * k)); g.addColorStop(1, rgba(glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  const lx = dir > 0 ? 60 : CW - 60; g = c.createRadialGradient(lx, 120, 10, lx + 20 * dir, 150, 300); g.addColorStop(0, rgba(glow, .46 * k)); g.addColorStop(1, rgba(glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  const sun = ({ day: 1, dawn: .62, dusk: .42 })[mode] || 0;
+  if (sun > 0) {
+    const warm = [255, 222, 164], beam = c.createLinearGradient(dir > 0 ? 20 : CW - 20, HZ, dir > 0 ? 290 : 110, CH);
+    beam.addColorStop(0, rgba(warm, .16 * sun * (cur === 2 ? .18 : cur === 1 ? .66 : 1))); beam.addColorStop(.55, rgba(warm, .045 * sun)); beam.addColorStop(1, rgba(warm, 0));
+    c.save(); c.globalCompositeOperation = 'screen'; c.fillStyle = beam; c.beginPath();
+    if (dir > 0) { c.moveTo(20, HZ); c.lineTo(164, HZ); c.lineTo(340, CH); c.lineTo(190, CH); }
+    else { c.moveTo(CW - 20, HZ); c.lineTo(CW - 164, HZ); c.lineTo(210, CH); c.lineTo(65, CH); }
+    c.closePath(); c.fill(); c.restore();
+  }
+  if (mode === 'night') {   // warm room light stays outside the jar; the window remains cool and moonlit
+    g = c.createRadialGradient(dir > 0 ? 370 : 30, 250, 4, dir > 0 ? 370 : 30, 250, 260); g.addColorStop(0, 'rgba(255,190,126,.34)'); g.addColorStop(1, 'rgba(255,190,126,0)'); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  }
   // depth of field: a blurred copy that fades out toward the viewer
   const [bv, bc] = mkCv(CW, CH); bc.setTransform(1, 0, 0, 1, 0, 0); bc.drawImage(v, 0, 0); blur(bc, 7);
   g = bc.createLinearGradient(0, 0, 0, CH * TK); g.addColorStop(0, '#000'); g.addColorStop((HZ + 30) / CH, '#000'); g.addColorStop(.62, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1110,7 +1136,7 @@ function drawScene(now, c = ctx, o = {}) {
       const v = variantFor(p.id, j + u * 10 + zz);
       if (Math.hypot(u, zz) / 1.42 > e || !imgOK(p.id, v)) continue;
       const [x, y0, kk] = surfXY(u * 1.1, zz, sf), y = y0 + 8 * kk, k = (.43 + .3 * p.g) * sz * kk;
-      items.push({ y, f: () => { c.save(); c.shadowColor = 'rgba(10,22,10,.5)'; c.shadowBlur = 5 * kk; c.shadowOffsetY = 3 * kk; if (p.hp < .55) c.filter = 'saturate(.65) brightness(1.08) sepia(.2)'; drawImg(c, p.id, x, y, k, v); c.restore(); } });
+      items.push({ y, f: () => { c.save(); c.shadowColor = 'rgba(10,22,10,.42)'; c.shadowBlur = 4 * kk; c.shadowOffsetY = 2 * kk; if (p.hp < .55) c.filter = 'saturate(.65) brightness(1.08) sepia(.2)'; drawMossCushion(c, x, y + 9 * kk, k, v, j + 13); c.restore(); } });
     }
   }
   const ring = (key, x, y, r) => { if (!th) hlRing(c, key, x, y, r, now); };
@@ -1164,6 +1190,13 @@ function drawScene(now, c = ctx, o = {}) {
   });
   items.sort((a, b) => a.y - b.y).forEach(it => it.f());
   // window light across the jar, and the curved glass darkening toward its edges
+  const sunInJar = ({ day: 1, dawn: .62, dusk: .42 })[mode] || 0;
+  if (sunInJar > 0) {
+    c.save(); c.clip(JAR); c.globalCompositeOperation = 'screen';
+    const beam = dir > 0 ? c.createLinearGradient(CX - 120, hY(HJ), CX + 120, BY) : c.createLinearGradient(CX + 120, hY(HJ), CX - 120, BY);
+    beam.addColorStop(0, `rgba(255,226,176,${.16 * sunInJar * (S.curtain === 2 ? .18 : S.curtain === 1 ? .66 : 1)})`); beam.addColorStop(.42, `rgba(255,231,190,${.065 * sunInJar})`); beam.addColorStop(1, 'rgba(255,225,175,0)');
+    c.fillStyle = beam; c.fillRect(CX - jarR(HJ) * 1.2, hY(HJ), jarR(HJ) * 2.4, BY - hY(HJ)); c.restore();
+  }
   { const g = dir > 0 ? c.createLinearGradient(FB.x0, FB.y0, FB.x1, FB.y1) : c.createLinearGradient(FB.x1, FB.y0, FB.x0, FB.y1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); c.fillStyle = g; c.fill(JAR); }
   if (ck < 1) { c.globalAlpha = 1 - ck; c.lineWidth = 20; c.strokeStyle = 'rgba(6,14,10,.25)'; c.stroke(JAR); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke(JAR); c.globalAlpha = 1; }
   const fbx = th ? FB : fogBox();
@@ -1193,7 +1226,10 @@ function drawScene(now, c = ctx, o = {}) {
     const fbx = fogBox(); if (fbx.s) drawFog(c, fbx);
   }
   if (th) return;
-  if (night) { c.fillStyle = 'rgba(6,12,30,.42)'; c.fillRect(0, 0, CW, CH); }
+  if (night) {
+    c.fillStyle = 'rgba(6,12,30,.27)'; c.fillRect(0, 0, CW, CH);
+    c.save(); c.globalCompositeOperation = 'screen'; const lamp = c.createRadialGradient(dir > 0 ? 340 : 60, 260, 8, dir > 0 ? 340 : 60, 260, 260); lamp.addColorStop(0, 'rgba(255,190,126,.16)'); lamp.addColorStop(1, 'rgba(255,190,126,0)'); c.fillStyle = lamp; c.fillRect(0, 0, CW, CH); c.restore();
+  }
   else if (S.curtain === 2) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, 0, CW, CH); }
 }
 function drawFog(c, B) {   // condensation: the fog grid stretched over box B, plus droplets where it is thick
