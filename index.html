@@ -239,7 +239,7 @@ const JAR_THEMES = {
       textures: { gravel: 'img/gravel.jpg', char: 'img/charcoal.jpg', soilF: 'img/forest-soil.jpg', soilP: 'img/potting-mix.jpg', moss_silk: 'img/moss-cushion.jpg', moss_pine: 'img/moss-fern.jpg', moss_floor: 'img/moss-fern.jpg' },
       plants: { moss_silk: spriteSet('moss-silk', 4), moss_pine: spriteSet('moss-pine'), fern: spriteSet('fern'), fittonia: spriteSet('fittonia') },
     },
-    backdrop: { kind: 'forest', wall: '#182019', frame: '#d8d0b9', sky: '#c5d6b1', field: '#536e3f', accents: ['#9caf72', '#d2d7a4', '#718b50'] },
+    backdrop: { kind: 'forest', wall: '#182019', frame: '#d8d0b9', sky: '#c5d6b1', field: '#536e3f', ledge: ['#2a1e15', '#43301f', '#5a4129'], accents: ['#9caf72', '#d2d7a4', '#718b50'] },
     lighting: { temperature: 'soft-daylight', direction: 'upper-left', intensity: .75 },
   },
   flowerMeadow: {
@@ -251,7 +251,7 @@ const JAR_THEMES = {
       textures: { gravel: 'img/gravel.webp', char: 'img/charcoal.webp', soilF: 'img/forest-soil.webp', soilP: 'img/potting-mix.webp', meadowGround: 'img/meadow-ground.webp', moss_silk: 'img/moss-cushion.webp' },
       plants: { daisy: 'img/daisy.webp', violet: 'img/violet.webp', clover: 'img/clover.webp' },
     },
-    backdrop: { kind: 'meadow', wall: '#293323', frame: '#f0dfc0', sky: '#d8e8ec', field: '#6f8c46', accents: ['#f4e8cf', '#f3d577', '#e6a2a3'] },
+    backdrop: { kind: 'meadow', wall: '#293323', frame: '#f0dfc0', sky: '#d8e8ec', field: '#6f8c46', ledge: ['#75624a', '#a88b62', '#cfb183'], accents: ['#f4e8cf', '#f3d577', '#e6a2a3'] },
     lighting: { temperature: 'warm-daylight', direction: 'upper-left', intensity: .95 },
   },
   spaceGarden: {
@@ -263,7 +263,7 @@ const JAR_THEMES = {
       textures: { moonGravel: 'img/moon-gravel.webp', char: 'img/charcoal.webp', lunarSoil: 'img/lunar-soil.webp', cosmicGround: 'img/cosmic-ground.webp' },
       decorations: { planet: 'img/mini-planet.webp', crystal: 'img/space-crystal.webp', starPlant: 'img/star-plant.webp' },
     },
-    backdrop: { kind: 'space', wall: '#111629', frame: '#7d91ad', sky: '#111a3a', field: '#17214a', accents: ['#93b7f4', '#d3a9ed', '#f2d89b'] },
+    backdrop: { kind: 'space', wall: '#111629', frame: '#7d91ad', sky: '#111a3a', field: '#17214a', ledge: ['#121b2c', '#202e43', '#344760'], accents: ['#93b7f4', '#d3a9ed', '#f2d89b'] },
     lighting: { temperature: 'cool-glow', direction: 'upper-right', intensity: .65 },
   },
 };
@@ -891,7 +891,8 @@ function mossTopImage(sf, key) {
 function roomTex(mode, cur) {   // the wall far behind and the wooden table the jar stands on, seen from above
   const th = theme(), key = 'room' + th.id + mode + cur; if (TEX[key]) return TEX[key];
   setLight(th);
-  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * LIT.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 150, dir = LIT.dir;
+  const [v, c] = mkCv(CW, CH), L = LIGHT[mode], R = mulberry32(11), k = L.k * LIT.k * (cur === 2 ? .22 : cur === 1 ? .72 : 1), HZ = 320, dir = LIT.dir;
+  const WX = -12, WW = CW + 24;
   const glow = L.glow.map((x, i) => x * .75 + LIT.glow[i] * .25 | 0), rgba = (a, al) => `rgba(${a.join(',')},${al})`;
   // wall band with the window, thrown well out of focus (mirrored when the light comes from the right)
   const [wv, wc] = mkCv(CW, HZ + 40);
@@ -899,43 +900,44 @@ function roomTex(mode, cur) {   // the wall far behind and the wooden table the 
   wc.fillStyle = scene.wall || th.palette.background; wc.fillRect(0, 0, CW, HZ + 40);
   if (dir < 0) { wc.translate(CW, 0); wc.scale(-1, 1); }
   const sky = wc.createLinearGradient(0, 0, 0, HZ);
-  sky.addColorStop(0, scene.sky); sky.addColorStop(1, scene.field); wc.fillStyle = sky; wc.fillRect(8, -10, 264, HZ + 10);
+  sky.addColorStop(0, scene.sky); sky.addColorStop(1, scene.field); wc.fillStyle = sky; wc.fillRect(WX, -10, WW, HZ + 10);
   if (scene.kind === 'space') {
-    const nebula = wc.createRadialGradient(188, 58, 4, 188, 58, 116); nebula.addColorStop(0, 'rgba(147,116,207,.7)'); nebula.addColorStop(.55, 'rgba(76,94,164,.36)'); nebula.addColorStop(1, 'rgba(20,29,69,0)'); wc.fillStyle = nebula; wc.fillRect(8, -10, 264, HZ + 10);
-    for (let i = 0; i < 72; i++) { const x = 14 + R() * 250, y = R() * HZ, rr = .5 + R() * 1.5; wc.fillStyle = `rgba(255,255,255,${.35 + R() * .6})`; ell(wc, x, y, rr, rr); wc.fill(); }
-    wc.fillStyle = 'rgba(235,224,190,.82)'; ell(wc, 210, 48, 23, 23); wc.fill();
-    wc.fillStyle = 'rgba(147,116,207,.24)'; ell(wc, 210, 48, 30, 30); wc.fill();
+    const nebula = wc.createRadialGradient(268, 118, 4, 268, 118, 190); nebula.addColorStop(0, 'rgba(147,116,207,.7)'); nebula.addColorStop(.55, 'rgba(76,94,164,.36)'); nebula.addColorStop(1, 'rgba(20,29,69,0)'); wc.fillStyle = nebula; wc.fillRect(WX, -10, WW, HZ + 10);
+    for (let i = 0; i < 116; i++) { const x = WX + 10 + R() * (WW - 20), y = R() * HZ, rr = .5 + R() * 1.5; wc.fillStyle = `rgba(255,255,255,${.35 + R() * .6})`; ell(wc, x, y, rr, rr); wc.fill(); }
+    wc.fillStyle = 'rgba(235,224,190,.82)'; ell(wc, 300, 70, 27, 27); wc.fill();
+    wc.fillStyle = 'rgba(147,116,207,.24)'; ell(wc, 300, 70, 36, 36); wc.fill();
   } else {
     // Soft, defocused foliage or a flowering meadow beyond the same recognizable window.
-    wc.fillStyle = rgba(glow, .14 + .3 * k); wc.fillRect(8, -10, 264, HZ + 10);
+    wc.fillStyle = rgba(glow, .14 + .3 * k); wc.fillRect(WX, -10, WW, HZ + 10);
     if (scene.kind === 'meadow') {
-      wc.fillStyle = 'rgba(99,133,67,.62)'; wc.beginPath(); wc.moveTo(8, 92); wc.quadraticCurveTo(84, 55, 142, 91); wc.quadraticCurveTo(214, 48, 272, 87); wc.lineTo(272, HZ + 10); wc.lineTo(8, HZ + 10); wc.fill();
-      for (let i = 0; i < 48; i++) { const x = 10 + R() * 258, y = 70 + R() * 66, col = scene.accents[i % scene.accents.length]; wc.fillStyle = `rgba(${col.match(/[\da-f]{2}/gi).map(v => parseInt(v, 16)).join(',')},${.48 + R() * .4})`; ell(wc, x, y, 1.2 + R() * 2.5, 1.2 + R() * 2.5); wc.fill(); }
+      wc.fillStyle = 'rgba(99,133,67,.62)'; wc.beginPath(); wc.moveTo(WX, 192); wc.quadraticCurveTo(104, 120, 198, 180); wc.quadraticCurveTo(306, 105, WX + WW, 174); wc.lineTo(WX + WW, HZ + 10); wc.lineTo(WX, HZ + 10); wc.fill();
+      for (let i = 0; i < 112; i++) { const x = WX + 10 + R() * (WW - 20), y = 132 + R() * 148, col = scene.accents[i % scene.accents.length]; wc.fillStyle = `rgba(${col.match(/[\da-f]{2}/gi).map(v => parseInt(v, 16)).join(',')},${.48 + R() * .4})`; ell(wc, x, y, 1.2 + R() * 2.5, 1.2 + R() * 2.5); wc.fill(); }
     } else {
-      for (let i = 0; i < 56; i++) { const x = 10 + R() * 258, y = R() * HZ, r = 8 + R() * 23; wc.fillStyle = scene.accents[i % scene.accents.length]; wc.globalAlpha = .23 + R() * .35; ell(wc, x, y, r, r * (.5 + R() * .5)); wc.fill(); }
+      for (let i = 0; i < 88; i++) { const x = WX + 10 + R() * (WW - 20), y = R() * HZ, r = 10 + R() * 30; wc.fillStyle = scene.accents[i % scene.accents.length]; wc.globalAlpha = .23 + R() * .35; ell(wc, x, y, r, r * (.5 + R() * .5)); wc.fill(); }
       wc.globalAlpha = 1;
       // A few blurred branches make this read as a garden window, rather than a colored wall.
-      wc.strokeStyle = 'rgba(55,74,40,.55)'; wc.lineWidth = 5; wc.beginPath(); wc.moveTo(28, HZ + 8); wc.quadraticCurveTo(40, 62, 70, 18); wc.moveTo(42, 78); wc.lineTo(17, 47); wc.moveTo(49, 62); wc.lineTo(83, 36); wc.stroke();
+      wc.strokeStyle = 'rgba(55,74,40,.55)'; wc.lineWidth = 7; wc.beginPath(); wc.moveTo(28, HZ + 8); wc.quadraticCurveTo(62, 138, 108, 24); wc.moveTo(46, 202); wc.lineTo(14, 108); wc.moveTo(70, 138); wc.lineTo(152, 74); wc.moveTo(370, HZ + 4); wc.quadraticCurveTo(336, 156, 300, 54); wc.stroke();
     }
-    if (cur < 2) for (let i = 0; i < 26; i++) { wc.fillStyle = `rgba(${L.out[i % 4]},${.25 + R() * .35})`; ell(wc, 12 + R() * 250, R() * HZ, 8 + R() * 22, 6 + R() * 14); wc.fill(); }
+    if (cur < 2) for (let i = 0; i < 48; i++) { wc.fillStyle = `rgba(${L.out[i % 4]},${.25 + R() * .35})`; ell(wc, WX + 12 + R() * (WW - 24), R() * HZ, 8 + R() * 22, 6 + R() * 14); wc.fill(); }
   }
   // a recognizable, softly blurred window frame behind the jar
-  wc.fillStyle = scene.frame || 'rgba(224,215,194,.58)'; wc.globalAlpha = .72; wc.fillRect(4, -10, 7, HZ + 10); wc.fillRect(269, -10, 7, HZ + 10);
-  wc.fillStyle = scene.wall || th.palette.background; wc.globalAlpha = .85; wc.fillRect(132, -10, 8, HZ + 10);
-  wc.fillStyle = scene.frame || 'rgba(224,215,194,.48)'; wc.globalAlpha = .58; wc.fillRect(8, 24, 264, 5); wc.fillRect(8, HZ - 7, 264, 8); wc.globalAlpha = 1;
-  if (cur === 1) { wc.fillStyle = 'rgba(236,232,222,.55)'; wc.fillRect(0, -10, 240, HZ + 10); }
-  if (cur === 2) for (let x = 0; x < 250; x += 14) { wc.fillStyle = x % 28 ? '#4a4237' : '#3b342b'; wc.fillRect(x, -10, 14, HZ + 10); }
-  blur(wc, 8); c.drawImage(wv, 0, 0, CW, HZ + 40);
+  wc.fillStyle = scene.frame || 'rgba(224,215,194,.58)'; wc.globalAlpha = .72; wc.fillRect(WX + 6, -10, 9, HZ + 10); wc.fillRect(WX + WW - 15, -10, 9, HZ + 10);
+  wc.fillStyle = scene.wall || th.palette.background; wc.globalAlpha = .72; wc.fillRect(CW * .52 - 5, -10, 10, HZ + 10);
+  wc.fillStyle = scene.frame || 'rgba(224,215,194,.48)'; wc.globalAlpha = .55; wc.fillRect(WX, HZ * .4, WW, 7); wc.fillRect(WX, HZ - 9, WW, 12); wc.globalAlpha = 1;
+  if (cur === 1) { wc.fillStyle = 'rgba(236,232,222,.45)'; wc.fillRect(WX, -10, WW * .56, HZ + 10); }
+  if (cur === 2) for (let x = WX; x < WX + WW; x += 14) { wc.fillStyle = x % 28 ? '#4a4237' : '#3b342b'; wc.fillRect(x, -10, 14, HZ + 10); }
+  blur(wc, 5); c.drawImage(wv, 0, 0, CW, HZ + 40);
   // table: planks run left to right; grain spreads out toward the viewer
-  let g = c.createLinearGradient(0, HZ, 0, CH); g.addColorStop(0, '#2a1e15'); g.addColorStop(.4, '#43301f'); g.addColorStop(1, '#5a4129'); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  const ledge = scene.ledge || ['#2a1e15', '#43301f', '#5a4129'];
+  let g = c.createLinearGradient(0, HZ, 0, CH); g.addColorStop(0, ledge[0]); g.addColorStop(.45, ledge[1]); g.addColorStop(1, ledge[2] || ledge[1]); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
   const py = s => HZ + (CH - HZ) * s ** 1.35;
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0, n = Math.round((CH - HZ) * .38); i < n; i++) {
     const s = R(), y0 = py(s); c.strokeStyle = `rgba(${R() < .5 ? '18,9,3' : '150,108,70'},${.1 + R() * .18})`; c.lineWidth = .3 + s * 1.3;
     c.beginPath(); c.moveTo(0, y0); for (let x = 0; x <= CW; x += 16) c.lineTo(x, y0 + Math.sin(x * .011 + i) * (1 + s * 3) + (R() - .5) * .5); c.stroke();
   }
-  for (const s of [.16, .38, .64, .93]) { c.fillStyle = 'rgba(8,4,1,.55)'; c.fillRect(0, py(s), CW, .6 + s * 1.4); c.fillStyle = 'rgba(255,220,170,.06)'; c.fillRect(0, py(s) + 1 + s * 1.4, CW, .8); }
+  for (const s of [.36, .76]) { c.fillStyle = 'rgba(8,4,1,.42)'; c.fillRect(0, py(s), CW, .6 + s * 1.1); c.fillStyle = 'rgba(255,220,170,.06)'; c.fillRect(0, py(s) + 1 + s, CW, .8); }
   // pool of window light on the table
-  const lx = dir > 0 ? 60 : CW - 60; g = c.createRadialGradient(lx, 120, 10, lx + 20 * dir, 150, 300); g.addColorStop(0, rgba(glow, .46 * k)); g.addColorStop(1, rgba(glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+  const lx = dir > 0 ? 60 : CW - 60; g = c.createRadialGradient(lx, HZ + 12, 10, lx + 20 * dir, HZ + 80, 260); g.addColorStop(0, rgba(glow, .38 * k)); g.addColorStop(1, rgba(glow, 0)); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
   const sun = ({ day: 1, dawn: .62, dusk: .42 })[mode] || 0;
   if (sun > 0) {
     const warm = [255, 222, 164], beam = c.createLinearGradient(dir > 0 ? 20 : CW - 20, HZ, dir > 0 ? 290 : 110, CH);
@@ -946,14 +948,15 @@ function roomTex(mode, cur) {   // the wall far behind and the wooden table the 
     c.closePath(); c.fill(); c.restore();
   }
   if (mode === 'night') {   // warm room light stays outside the jar; the window remains cool and moonlit
-    g = c.createRadialGradient(dir > 0 ? 370 : 30, 250, 4, dir > 0 ? 370 : 30, 250, 260); g.addColorStop(0, 'rgba(255,190,126,.34)'); g.addColorStop(1, 'rgba(255,190,126,0)'); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
+    g = c.createRadialGradient(dir > 0 ? 370 : 30, HZ + 48, 4, dir > 0 ? 370 : 30, HZ + 48, 220); g.addColorStop(0, 'rgba(255,190,126,.34)'); g.addColorStop(1, 'rgba(255,190,126,0)'); c.fillStyle = g; c.fillRect(0, HZ, CW, CH - HZ);
   }
   // depth of field: a blurred copy that fades out toward the viewer
-  const [bv, bc] = mkCv(CW, CH); bc.setTransform(1, 0, 0, 1, 0, 0); bc.drawImage(v, 0, 0); blur(bc, 7);
-  g = bc.createLinearGradient(0, 0, 0, CH * TK); g.addColorStop(0, '#000'); g.addColorStop((HZ + 30) / CH, '#000'); g.addColorStop(.62, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  const [bv, bc] = mkCv(CW, CH); bc.setTransform(1, 0, 0, 1, 0, 0); bc.drawImage(v, 0, 0); blur(bc, 4);
+  const blurEnd = Math.min(.9, (HZ + 30) / CH), blurFade = Math.min(.98, blurEnd + .12);
+  g = bc.createLinearGradient(0, 0, 0, CH * TK); g.addColorStop(0, '#000'); g.addColorStop(blurEnd, '#000'); g.addColorStop(blurFade, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   bc.globalCompositeOperation = 'destination-in'; bc.fillStyle = g; bc.fillRect(0, 0, CW * TK, CH * TK);
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(bv, 0, 0); c.setTransform(TK, 0, 0, TK, 0, 0);
-  g = c.createRadialGradient(190, 250, 140, 200, 250, 360); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+  g = c.createRadialGradient(190, 250, 140, 200, 250, 360); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
   grain(c, 8, 4);
   return TEX[key] = v;
 }
