@@ -969,19 +969,25 @@ const JAR = envelope(0, HJ);
 const FB = { x0: CX - RMAX - 8, x1: CX + RMAX + 8, y0: hY(HJ) - RMAX * NECK * KY - 8, y1: BY + jarR(0) * KY + 8 };   // fog box
 function soilH() { return LG.gravel + (S.design.base === 'charcoal' ? LG.char : 0) + LG.soil; }
 function surf() { const h = soilH(); return { h, y: hY(h), r: jarR(h) }; }
-function surfacePath(sf, amplitude = 0, seed = 0) {
-  // Substrate and moss should settle against glass with a subtly uneven, organic contact edge.
-  const p = new Path2D(), n = 144;
-  for (let i = 0; i <= n; i++) {
-    const a = i / n * Math.PI * 2;
-    const wobble = amplitude * (.46 * Math.sin(5 * a + seed) + .28 * Math.sin(9 * a + seed * 1.7) + .17 * Math.sin(15 * a - seed * .8) + .09 * Math.sin(23 * a + seed * 2.3));
-    const q = 1 + wobble / sf.r, x = CX + Math.cos(a) * sf.r * q, y = sf.y + Math.sin(a) * sf.r * KY * q;
-    if (i) p.lineTo(x, y); else p.moveTo(x, y);
+function drawMossFringe(c, sf, id, progress = 1) {
+  // Fine living growth softens the contact with glass; avoid a cut-out silhouette or a drawn outline.
+  if (progress < .72 || sf.r < 8) return;
+  const R = mulberry32(id === 'meadowGround' ? 73 : id === 'moss_pine' ? 79 : 71);
+  const start = Math.PI + .035, span = Math.PI - .07, count = Math.max(34, Math.round(sf.r * .72));
+  for (let i = 0; i < count; i++) {
+    if (R() < .18) continue;
+    const a = start + span * (i + R() * .7) / count;
+    const x = CX + Math.cos(a) * sf.r * (.996 + R() * .008), y = sf.y + Math.sin(a) * sf.r * KY;
+    const blades = 2 + (R() * 3 | 0), hBase = id === 'meadowGround' ? 4.5 : id === 'moss_pine' ? 5.5 : 3.2;
+    for (let j = 0; j < blades; j++) {
+      const dx = (R() - .5) * (id === 'meadowGround' ? 8 : 6), h = hBase + R() * (id === 'moss_pine' ? 5 : 4);
+      const col = id === 'meadowGround' ? (R() < .5 ? '#789d45' : '#9dbb59') : (R() < .5 ? '#4e873d' : '#81ad52');
+      c.strokeStyle = col; c.lineWidth = .65 + R() * .45; c.beginPath(); c.moveTo(x + dx * .35, y + 1);
+      c.quadraticCurveTo(x + dx, y - h * .45, x + dx * 1.25, y - h); c.stroke();
+      if (id !== 'meadowGround' && R() < .62) { c.fillStyle = col; ell(c, x + dx * 1.25, y - h, .8, 1.35, dx * .06); c.fill(); }
+    }
   }
-  p.closePath(); return p;
 }
-function edgeAmplitude(key) { return key === 'moss_silk' || key === 'moss_pine' || key === 'meadowGround' ? 4.2 : key === 'char' ? 2 : 1.6; }
-const edgeSeed = key => [...String(key)].reduce((s, ch) => s + ch.charCodeAt(0) * .17, .7);
 const frac = v => v - Math.floor(v);
 function zOf(o) { if (o.z == null) o.z = frac(Math.sin(o.x * 12.9898 + String(o.id || o.k).length * 7.1) * 43758.5) * 1.7 - .85; return o.z; }
 // Things in the jar are small next to it, so that with the camera inside they are drawn at their own size (sharp, no zoom).
@@ -1011,9 +1017,9 @@ function layerSolid(c, h0, h1, key) {   // a poured layer: its side through the 
   const p = envelope(h0, h1);
   c.fillStyle = pat(c, key, .85, .55); c.fill(p);
   let g = c.createLinearGradient(CX - RMAX, 0, CX + RMAX, 0); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(.3, 'rgba(0,0,0,.15)'); g.addColorStop(.62, 'rgba(0,0,0,.22)'); g.addColorStop(1, 'rgba(0,0,0,.66)'); c.fillStyle = g; c.fill(p);
-  const sf = { h: h1, y: hY(h1), r: jarR(h1) }, edge = surfacePath(sf, edgeAmplitude(key), edgeSeed(key));
-  c.fillStyle = pat(c, key, KY, .55); c.fill(edge);
-  g = c.createRadialGradient(CX - sf.r * .4 * LIT.dir, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .08)); g.addColorStop(.6, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = g; c.fill(edge);
+  const r = jarR(h1), y = hY(h1);
+  ell(c, CX, y, r, r * KY); c.fillStyle = pat(c, key, KY, .55); c.fill();
+  g = c.createRadialGradient(CX - r * .4 * LIT.dir, y - r * KY * .5, 10, CX, y, r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .08)); g.addColorStop(.6, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = g; ell(c, CX, y, r, r * KY); c.fill();
 }
 // pouring: grains stream in through the neck and land across the rising surface
 const POUR = {
@@ -1137,8 +1143,8 @@ function drawScene(now, c = ctx, o = {}) {
     c.save(); c.globalAlpha = ck; const out = new Path2D(); out.rect(0, 0, CW, CH); out.ellipse(CX, sf.y, sf.r, sf.r * KY, 0, 0, Math.PI * 2); c.clip(out, 'evenodd');
     c.translate(CX, sf.y); c.scale(1, KY); const g = c.createRadialGradient(0, 0, sf.r, 0, 0, sf.r * 1.3); g.addColorStop(0, 'rgba(70,104,44,.55)'); g.addColorStop(.35, 'rgba(40,60,30,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-sf.r * 1.4, -sf.r * 1.4, sf.r * 2.8, sf.r * 2.8);
     c.restore();
-    c.save(); c.globalAlpha = ck; c.strokeStyle = 'rgba(225,242,230,.4)'; c.lineWidth = 1; c.beginPath(); c.ellipse(CX, sf.y, sf.r, sf.r * KY, 0, Math.PI, 0); c.stroke();
-    const DB = mulberry32(41); c.fillStyle = 'rgba(235,245,240,.5)'; for (let i = 0; i < 60; i++) { const a = Math.PI * (1 + DB()), up = DB() ** 2 * 26; ell(c, CX + Math.cos(a) * sf.r * 1.005, sf.y + Math.sin(a) * sf.r * KY - up - 1.5, .5 + DB() * 1.1, .6 + DB() * 1.3); c.fill(); }
+    c.save(); c.globalAlpha = ck;
+    const DB = mulberry32(41); for (let i = 0; i < 30; i++) { const a = Math.PI * (1 + DB()), up = 3 + DB() ** 2 * 24, size = .35 + DB() * .65; c.fillStyle = `rgba(235,245,240,${.22 + DB() * .28})`; ell(c, CX + Math.cos(a) * sf.r * 1.008, sf.y + Math.sin(a) * sf.r * KY - up - 1.5, size, size * (1.1 + DB() * .7)); c.fill(); }
     c.restore();
   }
   // moss carpet spreading out from the middle, then everything standing on it, back to front
@@ -1146,7 +1152,7 @@ function drawScene(now, c = ctx, o = {}) {
   const items = [];
   if (fm > 0 && mids.length) {
     const e = ease(fm);
-    c.save(); c.clip(surfacePath(sf, 5.2, edgeSeed('moss-edge')));
+    c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
     mids.forEach((p, i) => {
       c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
       ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = thm.materials.surfaceBase || p.id; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
@@ -1154,6 +1160,7 @@ function drawScene(now, c = ctx, o = {}) {
     c.save(); ell(c, CX, sf.y, sf.r * e, sf.r * KY * e); c.clip(); c.fillStyle = 'rgba(27,48,20,.25)'; c.fillRect(CX - sf.r, sf.y - sf.r * KY, sf.r * 2, sf.r * KY * 2); c.restore();
     const g = c.createRadialGradient(CX - sf.r * .4 * dir, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
     c.restore();
+    drawMossFringe(c, { ...sf, r: sf.r * e }, mids[0].id, e);
     const RR = mulberry32(21);
     for (let j = 0; j < 6; j++) {   // raised cushions stand apart from the darker moss carpet
       const u = RR() * 2 - 1, zz = RR() * 2 - 1, p = mids[Math.min(mids.length - 1, ((u + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
