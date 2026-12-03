@@ -236,7 +236,7 @@ const spriteSet = (prefix, count = 16) => Array.from({ length: count }, (_, i) =
 const JAR_THEMES = {
   mossForest: {
     id: 'mossForest', name: { ko: '숲속 이끼 병', en: 'Mossy Forest' }, mood: 'natural',
-    unlock: 'start', intro: true, starter: [],
+    unlock: 'start', intro: true, starter: [], wild: ['fern', 'sorrel'],
     palette: { background: '#182019', glassTint: '#dce9df', highlight: '#f4f1d8', glow: '#b7d695' },
     // soil: one material per soil choice (or one string for both); surface: the choices for the top layer
     materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['moss_silk', 'moss_pine'], surfaceBase: 'moss_floor' },
@@ -249,7 +249,7 @@ const JAR_THEMES = {
   },
   flowerMeadow: {
     id: 'flowerMeadow', name: { ko: '화사한 꽃밭', en: 'Flower Meadow' }, mood: 'bright',
-    unlock: 'jar2', intro: false, starter: ['daisy', 'clover'],
+    unlock: 'jar2', intro: false, starter: ['daisy', 'clover'], wild: ['clover', 'daisy'],
     palette: { background: '#293323', glassTint: '#e5eee0', highlight: '#fff3dc', glow: '#f9d87c' },
     materials: { base: 'gravel', charcoal: 'char', soil: { forest: 'soilF', potting: 'soilP' }, surface: ['meadowGround', 'moss_silk'] },
     assets: {
@@ -261,7 +261,7 @@ const JAR_THEMES = {
   },
   spaceGarden: {
     id: 'spaceGarden', name: { ko: '우주 정원', en: 'Space Garden' }, mood: 'cosmic-miniature',
-    unlock: 'soon', intro: false, starter: [],
+    unlock: 'soon', intro: false, starter: [], wild: [],
     palette: { background: '#111629', glassTint: '#b9d8f0', highlight: '#e6f4ff', glow: '#8fcfff' },
     materials: { base: 'moonGravel', charcoal: 'char', soil: 'lunarSoil', surface: ['cosmicGround'] },
     assets: {
@@ -360,16 +360,16 @@ const PLANT = {
 const PLANT_DEF = { light: [40, 90], rate: .009 };   // for plants a future theme adds without rules of their own
 // growth past 1 ("lush"): only plants that are not ground cover; drawn up to about twice the grown size
 const G_MAX = 2.5, BIG_RATE = .35;
-const SPREAD = new Set(['fern', 'clover', 'sorrel', 'fittonia', 'violet']), SPREAD_P = .004;
+const SPREAD = new Set(['fern', 'clover', 'sorrel', 'fittonia', 'violet']), SPREAD_P = .02;
 const STAGE_NAMES = [[.4, '새싹', 'Sprout'], [1, '어린 포기', 'Young'], [2, '다 자람', 'Grown'], [99, '풍성함', 'Lush']];
 const plantStage = g => STAGE_NAMES.find(s => g < s[0]);
 // ---- §4.3 shop items and prices ----
 const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
-  { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
-  { id: 'asparagus', kind: 'plant', price: 25, max: 1 }, { id: 'daisy', kind: 'plant', price: 25, max: 2 }, { id: 'clover', kind: 'plant', price: 20, max: 2 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
+  { id: 'fittonia', kind: 'plant', price: 30, max: 4 }, { id: 'fern', kind: 'plant', price: 20, max: 4 },
+  { id: 'asparagus', kind: 'plant', price: 25, max: 2 }, { id: 'daisy', kind: 'plant', price: 25, max: 4 }, { id: 'clover', kind: 'plant', price: 20, max: 4 }, { id: 'stones', kind: 'deco', price: 10, max: 1 },
   { id: 'driftwood', kind: 'deco', price: 8, max: 3, theme: 'mossForest' }, { id: 'forest_leaf', kind: 'deco', price: 5, max: 4, theme: 'mossForest' },
-  { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
+  { id: 'moss_silk', kind: 'plant', price: 15, max: 2 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 2 },
 ];
 // ---- §4.4 jar building choices ----
 const DESIGN = [
@@ -506,11 +506,19 @@ function tick(ts) {
   });
   S.N = clamp(S.N, 0, 100);
   // §7.5b spreading: a lush, healthy plant now and then sends up a new one beside it
-  if (live) S.plants.filter(p => SPREAD.has(p.id) && p.g >= 1.5 && p.hp > .8).forEach(p => {
-    if (Math.random() < SPREAD_P && S.plants.filter(q => !isSurf(q.id)).length < 14 && S.plants.filter(q => q.id === p.id).length < 4) {
+  if (live) S.plants.filter(p => SPREAD.has(p.id) && p.g >= .8 && p.hp > .7).forEach(p => {
+    if (Math.random() < SPREAD_P && S.plants.filter(q => !isSurf(q.id)).length < 18 && S.plants.filter(q => q.id === p.id).length < 6) {
       addPlant(p.id, .15); log(josa(DEXI[p.id].ko, '이', '가') + ' 옆으로 번졌어요.', DEXI[p.id].en + ' spread to a new spot.');
     }
   });
+  // §7.5c wild sprouts: a seed hidden in the soil occasionally sprouts on its own
+  const wild = theme().wild;
+  if (live && wild && wild.length && S.plants.filter(q => !isSurf(q.id)).length < 18 && Math.random() < .03) {
+    const id = wild[(Math.random() * wild.length) | 0];
+    addPlant(id, .12);
+    log('흙 속 씨앗에서 ' + DEXI[id].ko + ' 싹이 텄어요.', 'A ' + DEXI[id].en.toLowerCase() + ' sprouted from a seed in the soil.');
+    discover(id);
+  }
   // §7.6 sprites: grow up and have babies
   S.sp.forEach(s => { if (s.baby && ++s.age >= 48) { s.baby = false; if (live) log(josa(nm2(s, 'ko'), '이', '가') + ' 어른이 됐어요.', nm2(s, 'en') + ' grew up.'); } });
   if (live) for (const k of ['root', 'dew', 'pebble']) {
