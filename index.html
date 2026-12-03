@@ -862,6 +862,32 @@ function pat(c, key, ky = 1, scale = 1, rot = 0) {   // broad photo patches; mos
   const pp = c.createPattern(src, 'repeat'); if (pp.setTransform) pp.setTransform(new DOMMatrix().scale(1, ky).rotate(rot).scale(k * scale));
   PATS.set(id, pp); return pp;
 }
+const MOSS_TOPS = new Map();
+function mossTopImage(sf, key) {
+  // Keep the actual moss/grass photograph through the edge and feather its alpha by a few pixels.
+  const path = (theme().assets.textures || {})[key], im = path && TEXI[path], photo = !!(im && im.complete && im.naturalWidth > 0);
+  const id = `${theme().id}:${key}:${sf.r.toFixed(2)}:${photo ? path : 'drawn'}`;
+  if (MOSS_TOPS.has(id)) return MOSS_TOPS.get(id);
+  const scale = 2, pad = 4, rx = sf.r, ry = sf.r * KY, w = 2 * (rx + pad), h = 2 * (ry + pad);
+  const v = document.createElement('canvas'); v.width = Math.ceil(w * scale); v.height = Math.ceil(h * scale); v._logicalWidth = w; v._logicalHeight = h;
+  const c = v.getContext('2d'); c.scale(scale, scale);
+  c.fillStyle = pat(c, key, KY, .4); c.fillRect(0, 0, w, h);
+  c.globalAlpha = .5; c.fillStyle = pat(c, key, KY, .63, 37); c.fillRect(0, 0, w, h); c.globalAlpha = 1;
+  const d = c.getImageData(0, 0, v.width, v.height), a = d.data, cx = pad + rx, cy = pad + ry, minR = Math.min(rx, ry);
+  const seed = [...key].reduce((n, ch) => n + ch.charCodeAt(0) * .17, .7), fract = x => x - Math.floor(x);
+  for (let py = 0; py < v.height; py++) for (let px = 0; px < v.width; px++) {
+    const i = (py * v.width + px) * 4; if (!a[i + 3]) continue;
+    const dx = (px + .5) / scale - cx, dy = (py + .5) / scale - cy;
+    const q = Math.sqrt((dx / rx) ** 2 + (dy / ry) ** 2), dist = (1 - q) * minR;
+    if (dist > 3.5) continue;
+    const ang = Math.atan2(dy / ry, dx / rx);
+    const textureNoise = fract(Math.sin((px / scale + seed) * 127.1 + (py / scale - seed) * 311.7) * 43758.5453) - .5;
+    const smallClumps = .5 * Math.sin(13 * ang + seed) + .34 * Math.sin(31 * ang - seed * .6) + .2 * Math.sin(59 * ang + seed * 1.1);
+    const t = clamp((dist + smallClumps + textureNoise * 1.1 + 1.25) / 3.1, 0, 1);
+    a[i + 3] = Math.round(a[i + 3] * t * t * (3 - 2 * t));
+  }
+  c.putImageData(d, 0, 0); MOSS_TOPS.set(id, v); return v;
+}
 function roomTex(mode, cur) {   // the wall far behind and the wooden table the jar stands on, seen from above
   const th = theme(), key = 'room' + th.id + mode + cur; if (TEX[key]) return TEX[key];
   setLight(th);
@@ -969,25 +995,6 @@ const JAR = envelope(0, HJ);
 const FB = { x0: CX - RMAX - 8, x1: CX + RMAX + 8, y0: hY(HJ) - RMAX * NECK * KY - 8, y1: BY + jarR(0) * KY + 8 };   // fog box
 function soilH() { return LG.gravel + (S.design.base === 'charcoal' ? LG.char : 0) + LG.soil; }
 function surf() { const h = soilH(); return { h, y: hY(h), r: jarR(h) }; }
-function drawMossFringe(c, sf, id, progress = 1) {
-  // Fine living growth softens the contact with glass; avoid a cut-out silhouette or a drawn outline.
-  if (progress < .72 || sf.r < 8) return;
-  const R = mulberry32(id === 'meadowGround' ? 73 : id === 'moss_pine' ? 79 : 71);
-  const start = Math.PI + .035, span = Math.PI - .07, count = Math.max(34, Math.round(sf.r * .72));
-  for (let i = 0; i < count; i++) {
-    if (R() < .18) continue;
-    const a = start + span * (i + R() * .7) / count;
-    const x = CX + Math.cos(a) * sf.r * (.996 + R() * .008), y = sf.y + Math.sin(a) * sf.r * KY;
-    const blades = 2 + (R() * 3 | 0), hBase = id === 'meadowGround' ? 4.5 : id === 'moss_pine' ? 5.5 : 3.2;
-    for (let j = 0; j < blades; j++) {
-      const dx = (R() - .5) * (id === 'meadowGround' ? 8 : 6), h = hBase + R() * (id === 'moss_pine' ? 5 : 4);
-      const col = id === 'meadowGround' ? (R() < .5 ? '#789d45' : '#9dbb59') : (R() < .5 ? '#4e873d' : '#81ad52');
-      c.strokeStyle = col; c.lineWidth = .65 + R() * .45; c.beginPath(); c.moveTo(x + dx * .35, y + 1);
-      c.quadraticCurveTo(x + dx, y - h * .45, x + dx * 1.25, y - h); c.stroke();
-      if (id !== 'meadowGround' && R() < .62) { c.fillStyle = col; ell(c, x + dx * 1.25, y - h, .8, 1.35, dx * .06); c.fill(); }
-    }
-  }
-}
 const frac = v => v - Math.floor(v);
 function zOf(o) { if (o.z == null) o.z = frac(Math.sin(o.x * 12.9898 + String(o.id || o.k).length * 7.1) * 43758.5) * 1.7 - .85; return o.z; }
 // Things in the jar are small next to it, so that with the camera inside they are drawn at their own size (sharp, no zoom).
@@ -1152,15 +1159,12 @@ function drawScene(now, c = ctx, o = {}) {
   const items = [];
   if (fm > 0 && mids.length) {
     const e = ease(fm);
-    c.save(); ell(c, CX, sf.y, sf.r, sf.r * KY); c.clip();
-    mids.forEach((p, i) => {
-      c.save(); c.beginPath(); c.rect(CX - sf.r + 2 * sf.r * i / mids.length, 0, 2 * sf.r / mids.length + 1, CH); c.clip();
-      ell(c, CX, sf.y, sf.r * e * 1.05, sf.r * KY * e * 1.05); const mk = thm.materials.surfaceBase || p.id; c.fillStyle = pat(c, mk, KY, .4); if (p.hp < .55) c.filter = 'saturate(.5) sepia(.3)'; c.fill(); c.globalAlpha = .5; c.fillStyle = pat(c, mk, KY, .63, 37); c.fill(); c.restore();   // a second, turned layer hides the tiling
-    });
-    c.save(); ell(c, CX, sf.y, sf.r * e, sf.r * KY * e); c.clip(); c.fillStyle = 'rgba(27,48,20,.25)'; c.fillRect(CX - sf.r, sf.y - sf.r * KY, sf.r * 2, sf.r * KY * 2); c.restore();
-    const g = c.createRadialGradient(CX - sf.r * .4 * dir, sf.y - sf.r * KY * .5, 10, CX, sf.y, sf.r * 1.1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.65, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; ell(c, CX, sf.y, sf.r, sf.r * KY); c.fill();
+    const mk = thm.materials.surfaceBase || mids[0].id, mossImg = mossTopImage(sf, mk);
+    c.save();
+    if (e < .999) { ell(c, CX, sf.y, sf.r * e, sf.r * KY * e); c.clip(); }
+    if (mids.some(p => p.hp < .55)) c.filter = 'saturate(.65) sepia(.16)';
+    c.drawImage(mossImg, CX - sf.r - 4, sf.y - sf.r * KY - 4, mossImg._logicalWidth, mossImg._logicalHeight);
     c.restore();
-    drawMossFringe(c, { ...sf, r: sf.r * e }, mids[0].id, e);
     const RR = mulberry32(21);
     for (let j = 0; j < 6; j++) {   // raised cushions stand apart from the darker moss carpet
       const u = RR() * 2 - 1, zz = RR() * 2 - 1, p = mids[Math.min(mids.length - 1, ((u + 1) / 2 * mids.length) | 0)], sz = .8 + RR() * .4;
