@@ -499,8 +499,8 @@ function tick(ts) {
     if (h >= 12 && h < 17) S.fog = S.fog.map(f => Math.max(0, f - .012));
   }
   // §7.3 mold
-  const dewA = count('dew', false), dewB = count('dew', true);
-  let dM = Math.max(0, S.H - 84) * .05 * charF * soilF - dewA * .12 - dewB * .05 - (vent ? .8 : 0);
+  const dewA = count('dew', false), dewB = count('dew', true), sprN = S.mush.filter(m => m.id === 'springtail').length;
+  let dM = Math.max(0, S.H - 84) * .05 * charF * soilF - dewA * .12 - dewB * .05 - sprN * .06 - (vent ? .8 : 0);
   if (live && S.H > 80 && Math.random() < .015 * charF * soilF) dM += 5;
   S.M = clamp(S.M + dM, 0, 100);
   syncMold();
