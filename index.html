@@ -558,6 +558,7 @@ function tick(ts) {
   if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
     S.flags.violet = 1; addPlant('violet', .15); log('숲 흙에서 제비꽃 싹이 텄어요!', 'A violet sprouted from the forest soil!'); discover('violet');
   }
+  if (live) checkQuests();
   (S.hist = S.hist || []).push([Math.round(S.H), Math.round(S.M), Math.round(S.N)]); if (S.hist.length > 96) S.hist.shift();
   S.jh++;
 }
@@ -1601,7 +1602,7 @@ function buy(id) {
   if (it.kind === 'spirit') addSpirit(id); else if (it.kind === 'deco') (S.deco = S.deco || []).push({ id, x: freeX() }); else addPlant(id, .2);
   log(josa(DEXI[id].ko, '을', '를') + ' 병에 넣었어요.', DEXI[id].en + ' joined the jar.');
   if (S.intro.pause === 'shop') { S.intro.pause = null; guide(TR('뚱이가 낙엽을 먹고 흙으로 돌려보내 줄 거예요.', 'The roly will turn fallen leaves back into soil.')); }
-  sheetClose = null; closeSheet(); discover(id); save();
+  sheetClose = null; closeSheet(); discover(id); reqAdd('buy'); save();
 }
 let dexTab = 'plant';
 function dexCardHTML(id) { const d = DEXI[id], f = !!S.dex[id]; return `<button class="dexcard${f ? '' : ' no'}" data-dex="${id}"><canvas width="128" height="128" data-icon="${id}" data-found="${f ? 1 : 0}"></canvas>${f ? esc(nm(d)) : '???'}<div class="stars">${'★'.repeat(d.r)}</div></button>`; }
@@ -1639,7 +1640,7 @@ function termsHTML() { return `<div class="note muted" style="font-size:12.5px">
 $('#btnHelp').onclick = openHelp;
 $('#btnTerms').onclick = () => openSheet(`<h2>${TR('이용 안내', 'Terms of use')}${X()}</h2>${termsHTML()}`);
 $('#btnLang').onclick = () => { LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem(LKEY, LANG); } catch (e) { } if (S.guide) guide(null); renderAll(); };
-// ================= §19 tending and today's requests =================
+// ================= §19 tending and quests =================
 // ---- §19.1 tending: tidy a tired or overgrown plant, or sweep up a pile of leaves (coins up to TRIM_PAID a day) ----
 const TRIM_PAID = 5;
 function trim() {
@@ -1651,41 +1652,73 @@ function trim() {
   if (S.trimDay.n < TRIM_PAID) { S.trimDay.n++; S.coins += 2; say(TR('싹둑! +2', 'Snip! +2'), 200, 160); } else say(TR('싹둑!', 'Snip!'), 200, 160);
   reqAdd('trim');
 }
-// ---- §19.2 today's requests: three small asks from the sprites each real day ----
-const REQS = [
-  { id: 'wipe', n: 2, coin: 6, ko: '김 서린 유리 2번 닦기', en: 'Wipe the fogged glass twice' },
-  { id: 'mold', n: 2, coin: 6, ko: '곰팡이 2개 치우기', en: 'Clear 2 mold spots' },
-  { id: 'pet', n: 3, coin: 4, ko: '정령을 3번 톡 쓰다듬기', en: 'Pat a sprite 3 times' },
-  { id: 'trim', n: 2, coin: 6, ko: '식물 2번 다듬기', en: 'Tend the plants twice' },
-  { id: 'vent', n: 1, coin: 3, ko: '뚜껑 열어 환기하기', en: 'Air out the jar' },
-  { id: 'visit', n: 1, coin: 8, ko: '손님 한 명 맞이하기', en: 'Welcome a visitor' },
-  { id: 'zoomFind', n: 1, coin: 5, ko: '가장 가까이 확대해서 정령 찾기', en: 'Zoom all the way in and tap a sprite' },
-  { id: 'curtain', n: 1, coin: 4, ko: '커튼을 바꿔 빛 맞추기', en: 'Change the curtain' },
+// ---- §19.2 progression quests: two open at a time from QUESTS (shared across jars) ----
+const QUESTS = [
+  { id: 'wipe', ko: '김 서린 유리 닦기', en: 'Wipe the fogged glass', n: 1, coin: 5 },
+  { id: 'pet', ko: '정령을 톡 쓰다듬기', en: 'Pat a sprite', n: 1, coin: 3 },
+  { id: 'curtain', ko: '커튼을 바꿔 빛 맞추기', en: 'Change the curtain', n: 1, coin: 3 },
+  { id: 'mold', ko: '곰팡이 치우기', en: 'Clear a mold spot', n: 1, coin: 5 },
+  { id: 'buy', ko: '가게에서 무언가 데려오기', en: 'Bring something home from the shop', n: 1, coin: 5 },
+  { id: 'trim', ko: '식물 다듬기', en: 'Tend a plant', n: 1, coin: 5 },
+  { id: 'plants3', ko: '식물 3포기 키우기', en: 'Grow 3 plants', coin: 8, ok: () => S.plants.filter(p => !isSurf(p.id)).length >= 3 },
+  { id: 'visit', ko: '손님 맞이하기', en: 'Welcome a visitor', n: 1, coin: 8 },
+  { id: 'baby', ko: '아기 정령 태어나기', en: 'A baby sprite is born', coin: 10, ok: () => !!(S.dex.root_baby || S.dex.dew_baby || S.dex.pebble_baby) },
+  { id: 'grown', ko: '식물 하나를 \'다 자람\'까지', en: 'Grow a plant to full size', coin: 10, ok: () => S.plants.some(p => p.g >= 1) },
+  { id: 'zoomFind', ko: '가장 가까이 확대해서 정령 찾기', en: 'Zoom all the way in and find a sprite', n: 1, coin: 6 },
+  { id: 'plants6', ko: '식물 6포기 키우기', en: 'Grow 6 plants', coin: 12, ok: () => S.plants.filter(p => !isSurf(p.id)).length >= 6 },
+  { id: 'jar2', ko: '꽃밭 병 뚜껑 닫기', en: 'Close the lid on the flower jar', coin: 15, ok: () => (S.themeId === 'flowerMeadow' ? S.phase : S.jars.flowerMeadow && S.jars.flowerMeadow.phase) === 'live' },
+  { id: 'lush', ko: '풍성한 식물 키우기', en: 'Grow a lush plant', coin: 15, ok: () => S.plants.some(p => p.g >= 2) },
+  { id: 'dex20', ko: '도감 20칸 채우기', en: 'Fill 20 guide entries', coin: 20, ok: () => Object.keys(S.dex).length >= 20 },
 ];
-const REQ_BONUS = 5;   // all three done
-function reqDay() {
-  if (S.phase !== 'live') return;
-  const dk = dayKey(Date.now()); if (S.req && S.req.day === dk) return;
-  const R0 = mulberry32([...dk].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), pool = REQS.map(r => r.id), list = [];
-  while (list.length < 3) list.push({ id: pool.splice((R0() * pool.length) | 0, 1)[0], c: 0 });
-  S.req = { day: dk, list, bonus: false };
+const QUEST_MAP = Object.fromEntries(QUESTS.map(q => [q.id, q]));
+function fillQuests() {
+  if (!S.quest || !Array.isArray(S.quest.open)) S.quest = { i: 0, open: [] };
+  while (S.quest.open.length < 2 && S.quest.i < QUESTS.length) S.quest.open.push({ id: QUESTS[S.quest.i++].id, c: 0 });
+}
+function completeQuest(idx) {
+  const entry = S.quest.open.splice(idx, 1)[0], q = QUEST_MAP[entry.id];
+  if (!q) { fillQuests(); return; }
+  S.coins += q.coin;
+  log('퀘스트 완료: ' + q.ko + ' (코인 +' + q.coin + ')', 'Quest done: ' + q.en + ' (+' + q.coin + ' coins)');
+  if (!catchingUp) setTimeout(() => say(TR('퀘스트 완료! +' + q.coin, 'Quest done! +' + q.coin), 200, 120), 700);
+  fillQuests();
+}
+function checkQuests() {
+  if (S.phase !== 'live') return false;
+  fillQuests();
+  let done = false, progressed = true;
+  while (progressed) {
+    progressed = false;
+    for (let i = 0; i < S.quest.open.length; i++) {
+      const q = QUEST_MAP[S.quest.open[i].id];
+      if (!q) { S.quest.open.splice(i, 1); fillQuests(); progressed = true; break; }
+      if (q.ok && q.ok()) { completeQuest(i); done = true; progressed = true; break; }
+    }
+  }
+  if (done) { renderHeader(); save(); }
+  return done;
 }
 function reqAdd(id, a = 1) {
-  if (catchingUp || S.phase !== 'live') return; reqDay();
-  const q = S.req.list.find(x => x.id === id && x.c < REQS.find(r => r.id === id).n); if (!q) return;
-  const r = REQS.find(r => r.id === id); q.c = Math.min(r.n, q.c + a);
-  if (q.c >= r.n) {
-    S.coins += r.coin; log('부탁 완료: ' + r.ko + ' (코인 +' + r.coin + ')', 'Request done: ' + r.en + ' (+' + r.coin + ' coins)');
-    setTimeout(() => say(TR('부탁 완료! +' + r.coin, 'Request done! +' + r.coin), 200, 120), 700);
-    if (!S.req.bonus && S.req.list.every(x => x.c >= REQS.find(r => r.id === x.id).n)) { S.req.bonus = true; S.coins += REQ_BONUS; log('오늘의 부탁을 모두 들어줬어요! 코인 +' + REQ_BONUS, 'All of today’s requests done! +' + REQ_BONUS + ' coins'); }
+  if (catchingUp || S.phase !== 'live') return;
+  fillQuests();
+  let changed = false;
+  for (let i = S.quest.open.length - 1; i >= 0; i--) {
+    const cur = S.quest.open[i], q = QUEST_MAP[cur.id];
+    if (!q || q.ok || q.id !== id) continue;
+    cur.c = Math.min(q.n, cur.c + a);
+    changed = true;
+    if (cur.c >= q.n) completeQuest(i);
   }
-  renderReqs(); renderHeader(); save();
+  if (checkQuests() || changed) { renderReqs(); renderHeader(); save(); }
 }
 function renderReqs() {
-  const box = $('#reqbox'); if (S.phase !== 'live') { box.hidden = true; return; } reqDay(); box.hidden = false;
-  $('#hReq').textContent = TR('오늘의 부탁', 'Today’s requests') + (S.req.bonus ? ' ✓' : '');
-  $('#reqlist').innerHTML = S.req.list.map(x => { const r = REQS.find(r => r.id === x.id), done = x.c >= r.n; return `<div class="req${done ? ' done' : ''}"><span>${esc(nm(r))}</span><b>${x.c}/${r.n}</b><em>🪙 ${r.coin}</em></div>`; }).join('')
-    + `<div class="muted" style="font-size:12px">${TR('셋 다 들어주면 코인 +' + REQ_BONUS + ' · 내일 새 부탁이 와요', 'Finish all three for +' + REQ_BONUS + ' · new ones tomorrow')}</div>`;
+  const box = $('#reqbox'); if (S.phase !== 'live') { box.hidden = true; return; }
+  checkQuests();
+  box.hidden = false;
+  $('#hReq').textContent = TR('진행 퀘스트', 'Quests');
+  $('#reqlist').innerHTML = S.quest.open.length
+    ? S.quest.open.map(x => { const q = QUEST_MAP[x.id]; return `<div class="req"><span>${esc(nm(q))}</span><b>${x.c}/${q.n || 1}</b><em>🪙 ${q.coin}</em></div>`; }).join('')
+    : `<div class="muted" style="font-size:13px">${TR('모든 퀘스트를 마쳤어요. 새 퀘스트는 곧 생겨요', 'All quests done. More coming soon')}</div>`;
 }
 
 // ================= §17 discovery card =================
