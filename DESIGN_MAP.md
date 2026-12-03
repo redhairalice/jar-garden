@@ -74,6 +74,7 @@
 | `tools/cutout.py` | 그림 배경 지우기(플러드 필) |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | 홈 화면에 앱처럼 추가하기 |
 | `README.md`, `THIRD_PARTY_LICENSES` | 소개·이용 안내, 외부 자료 출처 |
+| `AGENTS.md` | 다른 AI가 따를 작업 규칙 |
 
 ---
 
