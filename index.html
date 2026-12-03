@@ -373,7 +373,7 @@ const PLANT = {
 const PLANT_DEF = { light: [40, 90], rate: .009 };   // for plants a future theme adds without rules of their own
 // growth past 1 ("lush"): only plants that are not ground cover; drawn up to about twice the grown size
 const G_MAX = 2.5, BIG_RATE = .35;
-const SPREAD = new Set(['fern', 'clover', 'sorrel', 'fittonia', 'violet']), SPREAD_P = .02;
+const SPREAD = new Set(['fern', 'clover', 'sorrel', 'fittonia', 'violet', 'daisy', 'asparagus']), SPREAD_P = .02;
 const STAGE_NAMES = [[.4, '새싹', 'Sprout'], [1, '어린 포기', 'Young'], [2, '다 자람', 'Grown'], [99, '풍성함', 'Lush']];
 const plantStage = g => STAGE_NAMES.find(s => g < s[0]);
 // ---- §4.3 shop items and prices ----
@@ -519,7 +519,7 @@ function tick(ts) {
   });
   S.N = clamp(S.N, 0, 100);
   // §7.5b spreading: a lush, healthy plant now and then sends up a new one beside it
-  if (live) S.plants.filter(p => SPREAD.has(p.id) && p.g >= .8 && p.hp > .7).forEach(p => {
+  if (live) S.plants.filter(p => SPREAD.has(p.id) && p.g >= (p.id === 'daisy' ? 1 : .8) && p.hp > .7).forEach(p => {
     if (Math.random() < SPREAD_P && S.plants.filter(q => !isSurf(q.id)).length < 18 && S.plants.filter(q => q.id === p.id).length < 6) {
       addPlant(p.id, .15); log(josa(DEXI[p.id].ko, '이', '가') + ' 옆으로 번졌어요.', DEXI[p.id].en + ' spread to a new spot.');
     }
@@ -569,12 +569,18 @@ function tick(ts) {
   if (live && (S.deco || []).some(d => d.id === 'driftwood') && jarDay() >= 5 && L > 60 && S.N > 60 && !S.mush.some(m => m.id === 'amber_sap') && Math.random() < .01) {
     S.mush.push({ id: 'amber_sap', x: freeX(), age: 0 }); log('유목에서 호박빛 수액 구슬이 배어 나왔어요.', 'An amber sap drop seeped from the driftwood.');
   }
-  if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .03 * (L < 50 ? 1.6 : 1)) {
+  if (live && !vent && S.H > 82 && S.mush.length < 5) {
     const r = Math.random();
     const id = S.M > 15 && r < .35 ? 'slime' : (S.curtain === 2 && r < .6 ? 'mush_bell' : 'mush_cap');
-    S.mush.push({ id, x: freeX(), age: 0 });
-    log(josa(DEXI[id].ko, '이', '가') + ' 찾아왔어요.', DEXI[id].en + ' came to visit.');
-    discover(id); reqAdd('visit');
+    const sameMush = (id === 'mush_cap' || id === 'mush_bell') ? S.mush.filter(m => m.id === id).length : 0;
+    if (Math.random() < .03 * (L < 50 ? 1.6 : 1) * (1 + .6 * sameMush)) {
+      S.mush.push({ id, x: freeX(), age: 0 });
+      log(josa(DEXI[id].ko, '이', '가') + ' 찾아왔어요.', DEXI[id].en + ' came to visit.');
+      discover(id); reqAdd('visit');
+      if (!S.flags.mushRing && S.mush.filter(m => m.id === 'mush_cap' || m.id === 'mush_bell').length >= 3) {
+        S.flags.mushRing = 1; log('버섯이 포자를 퍼뜨려 작은 무리를 이뤘어요.', 'The mushrooms spread spores into a little ring.');
+      }
+    }
   }
   // §7.8 hidden violet
   if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
