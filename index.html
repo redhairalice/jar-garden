@@ -298,6 +298,9 @@ function variantFor(id, seed = 0) { const n = imgSources(id).length; return n ? 
 // on-jar size of each picture (canvas units, before growth); pictures stand on their bottom edge
 const IMG_SIZE = { moss_silk: { w: 78 }, asparagus: { h: 170 }, fittonia: { w: 74 }, daisy: { h: 92 }, snail: { w: 72 }, frog: { w: 54 }, mush_cap: { w: 58 }, stones: { w: 62 },
   fern: { h: 96 }, violet: { h: 64 }, clover: { w: 64 }, planet: { w: 64 }, crystal: { h: 64 }, starPlant: { h: 96 }, driftwood: { w: 54 }, forest_leaf: { w: 24 } };
+// lush stage (growth 2+): a fuller picture of the same plant, img/<name>-lush.webp; falls back to the normal one
+const LUSH = { fern: 'fern', fittonia: 'fittonia', asparagus: 'asparagus', daisy: 'daisy', clover: 'clover', sorrel: 'sorrel', violet: 'violet' };
+for (const id in LUSH) { COMMON_IMG[id + '_lush'] = `img/${LUSH[id]}-lush.webp`; IMG_SIZE[id + '_lush'] = IMG_SIZE[id] || { h: 80 }; }
 const IMGS = {};
 new Set([...Object.values(COMMON_IMG).flatMap(v => Array.isArray(v) ? v : [v]), ...spriteSet('gravel-piece'), ...spriteSet('charcoal-piece'), ...THEMES.flatMap(t => [...Object.values(t.assets.plants || {}), ...Object.values(t.assets.decorations || {})].flatMap(v => Array.isArray(v) ? v : [v]))]).forEach(src => {
   const im = new Image(); im.onload = () => { try { drawThumbs(); if (!$('#card').hidden && cardId) drawIcon($('#cardCv'), cardId, true); } catch (e) { } }; im.src = src; IMGS[src] = im;
@@ -1208,10 +1211,10 @@ function drawScene(now, c = ctx, o = {}) {
   S.mold.forEach(m => { const [x, y, k] = onSurf(m.x, zOf(m), sf); drawMoldSpot(c, x, y, m.r * 1.3 * k); hits.push({ mold: m, x, y, r: 16 * k }); });
   const plantK = p => (.35 + .65 * p.g) * (p.hp < .55 ? .92 : 1);
   S.plants.filter(p => !isSurf(p.id)).forEach(p => {
-    const [x, y, k] = onSurf(p.x, zOf(p), sf), v = variantFor(p.id, p.x);
+    const [x, y, k] = onSurf(p.x, zOf(p), sf), lush = p.g >= 2 && imgOK(p.id + '_lush'), pid = lush ? p.id + '_lush' : p.id, v = lush ? 0 : variantFor(p.id, p.x);
     items.push({ y, f: () => {
       let hh = 40 * k;
-      if (imgOK(p.id, v)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4 * k, plantK(p) * k, v); c.restore(); }
+      if (imgOK(pid, v)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, pid, x, y + 4 * k, plantK(p) * k, v); c.restore(); }
       else { c.save(); c.translate(x, y); const big = p.g > 1 ? plantK(p) : 1; c.scale(SPR * k * big, SPR * k * big); drawSprite(c, p.id, { g: Math.min(1, p.g), hp: p.hp, night, t }); c.restore(); }
       const cy = y - Math.min(hh, 60 * k) / 2 - 6 * k; ring(p.id, x, cy, 34 * k); hits.push({ name: p.id, p, x, y: cy, r: 28 * k });
     } });
