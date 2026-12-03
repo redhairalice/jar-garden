@@ -64,7 +64,7 @@ h3 .fold { display: flex; align-items: center; gap: 5px; width: 100%; text-align
 .maphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pname { font-size: 18px; font-weight: 700; }
 .psub { color: var(--muted); font-size: 13px; }
-#stage { position: relative; width: 100%; max-width: calc((100svh - 340px) * 400 / 480); min-width: 240px; margin: 0 auto; }
+#stage { position: relative; width: 100%; max-width: calc((100svh - 450px) * var(--cw, 400) / 480); min-width: 240px; margin: 0 auto; }
 #cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #121612; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.35); }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .controls[hidden] { display: none; }
@@ -112,7 +112,7 @@ h3 .fold { display: flex; align-items: center; gap: 5px; width: 100%; text-align
 #quests { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; margin: 0 auto; }
 #quests[hidden] { display: none; }
 @media (min-width: 1101px) { #app { height: 100%; } .side, .mapcol { overflow-y: auto; } .main { overflow: hidden; } }
-body.designing #stage { max-width: calc((100svh - 500px) * 400 / 480); }
+body.designing #stage { max-width: calc((100svh - 500px) * var(--cw, 400) / 480); }
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 300px; } }
 @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } #statebox { display: none; } }
 #hud { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; padding: 5px 7px; border-radius: 10px; background: rgba(18, 23, 20, .62); border: 1px solid rgba(255, 255, 255, .08); pointer-events: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
@@ -226,7 +226,8 @@ const DEV = /[?&#]dev/.test(location.href);
 const HOUR_MS = 2 * 60 * 1000;          // 1 jar hour = 2 real minutes  (1 jar day = 48 min)
 const REAL_MS_PER_JAR_DAY = 24 * HOUR_MS;
 const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
-const CW = 400, CH = 480;
+// the canvas is wider on a desktop screen (the jar world stays 400 wide, centred); chosen once when the page opens
+const WIDE = window.innerWidth > 1100, CW = WIDE ? 640 : 400, CH = 480, OX = (CW - 400) / 2;
 const TCX = 200, TW = 290;   // the game's 1-D x across the jar runs JX0..JX1; the scene maps it onto the soil
 const JX0 = TCX - TW / 2, JX1 = TCX + TW / 2;
 const SPR = 1.4;  // SPR: on-jar size of sprites and plants
@@ -843,7 +844,7 @@ const PLANT_DRAW = { fern: drawFern, fittonia: drawFittonia, sorrel: drawSorrel,
 // ================= §12 scene: light, room, textures =================
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let DPR = 1;
-function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; }
+function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; cv.style.aspectRatio = CW + ' / ' + CH; document.documentElement.style.setProperty('--cw', CW); }
 resize(); window.addEventListener('resize', resize);
 const RT = new WeakMap();   // per-sprite animation state
 const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null, parts: [], pourAt: {}, hits: [] };
@@ -1164,10 +1165,10 @@ function renderZoom() { const b = document.querySelectorAll('#zoom button'); if 
 function camera(hTop) {   // looks at the surface at height hTop: its far edge sits near the top of the view
   const zt = ZOOMS[zoomLv]; view.z += (zt - view.z) * .14; if (Math.abs(zt - view.z) < .002) view.z = zt;
   const z = view.z, k = clamp((z - 1) / (Z_IN - 1), 0, 1), r = jarR(hTop), sy = hY(hTop), wy0 = sy - r * KY + 130 / z;   // far edge of the soil about 110 px from the top, leaving the back glass above it
-  const mx = Math.max(0, r * .9 - 200 / z), my = Math.max(0, sy + r * KY * .85 - 240 / z - wy0);
+  const mx = Math.max(0, r * .9 - CW / 2 / z), my = Math.max(0, sy + r * KY * .85 - 240 / z - wy0);
   view.px = clamp(view.px, -mx, mx); view.py = clamp(view.py, 0, my);
   const wx = 200 + (CX + view.px - 200) * k, wy = 240 + (wy0 + view.py - 240) * k;
-  return { z, k, tx: 200 - wx * z, ty: 240 - wy * z };
+  return { z, k, tx: CW / 2 - wx * z, ty: 240 - wy * z };
 }
 const toWorld = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [(x - m.tx) / m.z, (y - m.ty) / m.z]; };
 const toScreen = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [x * m.z + m.tx, y * m.z + m.ty]; };
@@ -1345,7 +1346,7 @@ function drawScene(now, c = ctx, o = {}) {
     c.globalAlpha = ck;
     let g = c.createLinearGradient(0, CH - 90, 0, CH); g.addColorStop(0, 'rgba(14,22,10,0)'); g.addColorStop(1, 'rgba(14,22,10,.9)'); c.fillStyle = g; c.fillRect(0, CH - 90, CW, 90);
     for (const [x, y, r, col] of [[30, 470, 90, '40,70,24'], [380, 480, 110, '34,60,20'], [200, 520, 120, '30,52,18']]) { g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},.85)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-    g = c.createRadialGradient(200, 220, 160, 200, 240, 340); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+    g = c.createRadialGradient(CW / 2, 220, 160, CW / 2, 240, 340 + OX); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
     c.globalAlpha = 1;
   }
   if (th) return;
@@ -1511,7 +1512,7 @@ function shelfThumbs(force) {
   const now = performance.now(); if (!force && now - (fx.thumbT || 0) < 3000) return; fx.thumbT = now;
   document.querySelectorAll('#shelf canvas').forEach(el => {
     const id = el.dataset.jar, j = S.jars[id], built = id === S.themeId || (j && j.phase !== 'design');
-    try { withJar(id, () => drawScene(now, el.getContext('2d'), { thumb: true, empty: !built, px: el.width / CW })); } catch (e) { console.error(e); }
+    try { withJar(id, () => drawScene(now, el.getContext('2d'), { thumb: true, empty: !built, px: el.width / 400 })); } catch (e) { console.error(e); }
   });
 }
 function renderFeed() {
