@@ -104,6 +104,9 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 700; 
 .sp:hover, .sp.on { background: var(--paper); }
 .sp i { width: 10px; height: 10px; border-radius: 50%; }
 .sp span { color: var(--muted); font-size: 12px; }
+.req { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; margin-bottom: 6px; }
+.req b { font-weight: 600; color: var(--muted); font-size: 12px; } .req em { font-style: normal; font-size: 12px; }
+.req.done { opacity: .5; } .req.done span { text-decoration: line-through; }
 #chart { width: 100%; height: 110px; display: block; }
 .legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
@@ -193,6 +196,7 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
       <div class="controls" id="controls"></div>
     </div>
     <aside class="side" id="side">
+      <div id="reqbox" hidden><h3 id="hReq"></h3><div id="reqlist"></div></div>
       <div><h3 id="hState"></h3><div class="tiles2" id="gauges"></div></div>
       <div><h3 id="hLife"></h3><div id="splist"></div></div>
       <div><h3 id="hChart"></h3><canvas id="chart" width="600" height="220"></canvas><div class="legend" id="legend"></div></div>
@@ -211,8 +215,8 @@ let LANG = (() => { try { const s = localStorage.getItem(LKEY); if (s === 'ko' |
 const TR = (ko, en) => LANG === 'en' ? en : ko;
 const nm = o => LANG === 'en' ? o.en : o.ko;
 const DEV = /[?&#]dev/.test(location.href);
-const HOUR_MS = 5 * 60 * 1000;          // 1 jar hour = 5 real minutes  (1 jar day = 2 h)
-const REAL_MS_PER_JAR_DAY = 2 * 3600e3;
+const HOUR_MS = 2 * 60 * 1000;          // 1 jar hour = 2 real minutes  (1 jar day = 48 min)
+const REAL_MS_PER_JAR_DAY = 24 * HOUR_MS;
 const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
 const CW = 400, CH = 480;
 const TCX = 200, TW = 290;   // the game's 1-D x across the jar runs JX0..JX1; the scene maps it onto the soil
@@ -351,6 +355,11 @@ const PLANT = {
   meadowGround: { light: [55, 100], rate: .010 }, clover: { light: [50, 100], rate: .011 },
 };
 const PLANT_DEF = { light: [40, 90], rate: .009 };   // for plants a future theme adds without rules of their own
+// growth past 1 ("lush"): only plants that are not ground cover; drawn up to about twice the grown size
+const G_MAX = 2.5, BIG_RATE = .35;
+const SPREAD = new Set(['fern', 'clover', 'sorrel', 'fittonia', 'violet']), SPREAD_P = .004;
+const STAGE_NAMES = [[.4, '새싹', 'Sprout'], [1, '어린 포기', 'Young'], [2, '다 자람', 'Grown'], [99, '풍성함', 'Lush']];
+const plantStage = g => STAGE_NAMES.find(s => g < s[0]);
 // ---- §4.3 shop items and prices ----
 const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
@@ -486,13 +495,19 @@ function tick(ts) {
   S.plants.forEach(p => {
     const d = PLANT[p.id] || PLANT_DEF; const lf = fit(L, d.light, 40), hf = fit(S.H, [58, 96], 25), nf = S.N > 10 ? 1 : .4;
     const rate = d.rate * (L > 10 ? lf : 0) * hf * nf * (S.design.soil === 'potting' ? 1.2 : 1);
-    p.g = Math.min(1, p.g + rate * (1 - p.g * .5));
+    p.g = isSurf(p.id) ? Math.min(1, p.g + rate * (1 - p.g * .5)) : p.g < 1 ? p.g + rate * (1 - p.g * .5) : Math.min(G_MAX, p.g + rate * BIG_RATE);
     S.N -= rate * 6;
     const good = (L < 10 || lf > .5) && hf > .5 && S.M < 40;
     p.hp = clamp(p.hp + (good ? .02 : -.008), .25, 1);
     if (p.id === 'fern' && p.g > .6) discover('m_unfurl');
   });
   S.N = clamp(S.N, 0, 100);
+  // §7.5b spreading: a lush, healthy plant now and then sends up a new one beside it
+  if (live) S.plants.filter(p => SPREAD.has(p.id) && p.g >= 1.5 && p.hp > .8).forEach(p => {
+    if (Math.random() < SPREAD_P && S.plants.filter(q => !isSurf(q.id)).length < 14 && S.plants.filter(q => q.id === p.id).length < 4) {
+      addPlant(p.id, .15); log(josa(DEXI[p.id].ko, '이', '가') + ' 옆으로 번졌어요.', DEXI[p.id].en + ' spread to a new spot.');
+    }
+  });
   // §7.6 sprites: grow up and have babies
   S.sp.forEach(s => { if (s.baby && ++s.age >= 48) { s.baby = false; if (live) log(josa(nm2(s, 'ko'), '이', '가') + ' 어른이 됐어요.', nm2(s, 'en') + ' grew up.'); } });
   if (live) for (const k of ['root', 'dew', 'pebble']) {
@@ -515,18 +530,18 @@ function tick(ts) {
   // §7.7 visitors
   const LIFE = { snail: 72, frog: 24, slime: 48 };
   S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < (LIFE[m.id] || 36));
-  if (live && !vent && S.H > 84 && S.litter > .8 && !S.mush.some(m => m.id === 'snail') && Math.random() < .006) {
-    S.mush.push({ id: 'snail', x: freeX(), age: 0 }); log('흰껍질 달팽이가 쉬어 가요.', 'A white-shell snail stopped by.'); discover('snail');
+  if (live && !vent && S.H > 84 && S.litter > .8 && !S.mush.some(m => m.id === 'snail') && Math.random() < .015) {
+    S.mush.push({ id: 'snail', x: freeX(), age: 0 }); log('흰껍질 달팽이가 쉬어 가요.', 'A white-shell snail stopped by.'); discover('snail'); reqAdd('visit');
   }
-  if (live && !vent && S.H > 88 && (L < 50) && !S.mush.some(m => m.id === 'frog') && Math.random() < .0025) {
-    S.mush.push({ id: 'frog', x: freeX(), age: 0 }); log('꼬마 청개구리가 나타났어요!', 'A little tree frog appeared!'); discover('frog');
+  if (live && !vent && S.H > 88 && (L < 50) && !S.mush.some(m => m.id === 'frog') && Math.random() < .006) {
+    S.mush.push({ id: 'frog', x: freeX(), age: 0 }); log('꼬마 청개구리가 나타났어요!', 'A little tree frog appeared!'); discover('frog'); reqAdd('visit');
   }
-  if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .012 * (L < 50 ? 1.6 : 1)) {
+  if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .03 * (L < 50 ? 1.6 : 1)) {
     const r = Math.random();
     const id = S.M > 15 && r < .35 ? 'slime' : (S.curtain === 2 && r < .6 ? 'mush_bell' : 'mush_cap');
     S.mush.push({ id, x: freeX(), age: 0 });
     log(josa(DEXI[id].ko, '이', '가') + ' 찾아왔어요.', DEXI[id].en + ' came to visit.');
-    discover(id);
+    discover(id); reqAdd('visit');
   }
   // §7.8 hidden violet
   if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
@@ -557,12 +572,12 @@ function introBeat(h) {
 function goLive() {
   S.phase = 'live'; S.lastReal = Date.now(); S.liveAt = Date.now(); S.day2At = Date.now() + 6 * 3600e3; S.intro.pause = null;
   S.checkDay = dayKey(Date.now());
-  log('첫 관찰 끝. 이제 병 속 하루는 실제 2시간이에요.', 'First observation done. One jar day is now 2 real hours.');
+  log('첫 관찰 끝. 이제 병 속 하루는 실제 48분이에요.', 'First observation done. One jar day is now 48 real minutes.');
   guide(null); renderAll(); save();
   const n = Object.keys(S.dex).length;
   openSheet(`<h2>${TR('첫 관찰 기록 완료!', 'First observation complete!')}</h2>
     <p>${TR(`도감 ${n}칸을 채웠어요.`, `You filled ${n} guide entries.`)}</p>
-    <p>${TR('이제 병 속 시간은 실제 시간과 함께 천천히 흘러요. 병 속 하루는 2시간이에요. 앱을 닫아 둬도 병은 자라요.', 'From now on the jar runs on real time: one jar day is 2 hours, even while the app is closed.')}</p>
+    <p>${TR('이제 병 속 시간은 실제 시간과 함께 천천히 흘러요. 병 속 하루는 48분이에요. 앱을 닫아 둬도 병은 자라요.', 'From now on the jar runs on real time: one jar day is 2 hours, even while the app is closed.')}</p>
     <p class="note">${TR('오늘 밤이나 내일 아침에 다시 열어 보세요. 흙 속에서 뭔가 꼼지락거려요…', 'Come back tonight or tomorrow morning. Something is wriggling in the soil…')}</p>
     <button class="big" data-close>${TR('좋아요', 'Okay')}</button>`);
 }
@@ -1197,8 +1212,8 @@ function drawScene(now, c = ctx, o = {}) {
     items.push({ y, f: () => {
       let hh = 40 * k;
       if (imgOK(p.id, v)) { c.save(); if (p.id === 'asparagus') c.globalAlpha = .94; if (p.hp < .55) c.filter = 'saturate(.5)'; hh = drawImg(c, p.id, x, y + 4 * k, plantK(p) * k, v); c.restore(); }
-      else { c.save(); c.translate(x, y); c.scale(SPR * k, SPR * k); drawSprite(c, p.id, { g: p.g, hp: p.hp, night, t }); c.restore(); }
-      const cy = y - Math.min(hh, 60 * k) / 2 - 6 * k; ring(p.id, x, cy, 34 * k); hits.push({ name: p.id, x, y: cy, r: 28 * k });
+      else { c.save(); c.translate(x, y); const big = p.g > 1 ? plantK(p) : 1; c.scale(SPR * k * big, SPR * k * big); drawSprite(c, p.id, { g: Math.min(1, p.g), hp: p.hp, night, t }); c.restore(); }
+      const cy = y - Math.min(hh, 60 * k) / 2 - 6 * k; ring(p.id, x, cy, 34 * k); hits.push({ name: p.id, p, x, y: cy, r: 28 * k });
     } });
   });
   (S.deco || []).forEach(d => { const [x, y, k] = onSurf(d.x, zOf(d), sf), v = variantFor(d.id, d.x); items.push({ y, f: () => { if (imgOK(d.id, v)) drawImg(c, d.id, x, y + 8 * k, k, v, Math.sin(d.x * 17) * .55); ring(d.id, x, y - 8 * k, 30 * k); hits.push({ name: d.id, x, y: y - 8 * k, r: 24 * k }); } }); });
@@ -1338,9 +1353,9 @@ cv.addEventListener('pointerdown', e => {
   if (S.phase !== 'design') {
     for (let i = fx.hits.length - 1; i >= 0; i--) {   // front-most first
       const h = fx.hits[i]; if (Math.hypot(h.x - x, h.y - y) > h.r) continue;
-      if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
-      if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 1; say(TR('곰팡이 치움 +1', 'Mold cleared +1'), h.x, h.y - 20); renderAll(); save(); } return; }
-      if (h.name) { say(nm(DEXI[h.name]), h.x, h.y - 26); return; }
+      if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; if (S.phase === 'live') { reqAdd('pet'); if (zoomLv === ZOOMS.length - 1) reqAdd('zoomFind'); } say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
+      if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 2; reqAdd('mold'); say(TR('곰팡이 치움 +2', 'Mold cleared +2'), h.x, h.y - 20); renderAll(); save(); } return; }
+      if (h.name) { say(nm(DEXI[h.name]) + (h.p ? ' · ' + TR(...plantStage(h.p.g).slice(1)) : ''), h.x, h.y - 26); return; }
     }
     if (fogAt(ex, ey) > .25) { wiping = true; wipeStart = fogAvg(); wipeAt(ex, ey); return; }
   }
@@ -1363,7 +1378,8 @@ const endWipe = () => {
   if (S.phase === 'intro' && S.intro.pause === 'wipe' && a < .45) { S.intro.pause = null; S.coins += 10; discover('m_fog'); guide(TR('반짝! 결로를 닦으면 코인을 받아요. 아침마다 김이 서리니 자주 닦아 주세요.', 'Sparkle! Wiping fog earns coins. It fogs up every morning.')); }
   else if (S.phase === 'live' && wipeStart > .3 && a < .22) {
     const dk = dayKey(Date.now()); if (S.wipe.day !== dk) S.wipe = { day: dk, n: 0 };
-    if (S.wipe.n < 4) { S.wipe.n++; S.coins += 2; say(TR('반짝! +2', 'Sparkle! +2'), 200, 200); discover('m_fog'); }
+    reqAdd('wipe');
+    if (S.wipe.n < 6) { S.wipe.n++; S.coins += 2; say(TR('반짝! +2', 'Sparkle! +2'), 200, 200); discover('m_fog'); }
   }
   renderAll(); save();
 };
@@ -1387,7 +1403,7 @@ function renderHeader() {
   $('#clockL').textContent = TR('병 속 시간', 'Jar time');
   $('#clock').textContent = S.phase === 'design' ? '–' : TR(jarDay() + '일째 · ' + (S.jh % 24) + '시', 'Day ' + jarDay() + ' · ' + (S.jh % 24) + 'h');
   $('#pName').textContent = nm(theme().name); cv.style.background = theme().palette.background;
-  $('#pSub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : S.phase === 'intro' ? TR('첫 관찰 · 시간이 빠르게 흘러요', 'First look · time runs fast') : TR(jarDay() + '일째 · 병 속 하루 = 실제 2시간', 'Day ' + jarDay() + ' · 1 jar day = 2 real hours');
+  $('#pSub').textContent = S.phase === 'design' ? TR('첫 병 만들기', 'Build your first jar') : S.phase === 'intro' ? TR('첫 관찰 · 시간이 빠르게 흘러요', 'First look · time runs fast') : TR(jarDay() + '일째 · 병 속 하루 = 실제 48분', 'Day ' + jarDay() + ' · 1 jar day = 48 real minutes');
   $('#coins').textContent = '🪙 ' + S.coins;
   $('#btnLang').textContent = LANG === 'en' ? '한' : 'EN';
   $('#btnTerms').textContent = TR('이용 안내', 'Terms of use');
@@ -1405,6 +1421,7 @@ function renderActions() {
   if (S.phase === 'design') { el.hidden = true; return; } el.hidden = false;
   el.innerHTML = `<span class="ctl-label">${TR('커튼', 'Curtain')}</span><div class="seg">${CURTAIN.map((c, i) => `<button class="${S.curtain === i ? 'on' : ''}" data-cur="${i}">${nm(c)}</button>`).join('')}</div>
     <button class="btn" data-act="vent">🌬️ ${TR('환기', 'Air out')}</button>
+    <button class="btn" data-act="trim">✂️ ${TR('다듬기', 'Tend')}</button>
     <button class="btn primary${S.intro.pause === 'shop' ? ' hl' : ''}" data-act="shop">🌱 ${TR('가게', 'Shop')}</button>
     <button class="btn" data-act="dex">📖 ${TR('도감', 'Guide')} ${Object.keys(S.dex).length}/${DEX.length}</button>`;
 }
@@ -1452,10 +1469,10 @@ function renderSpecies() {
   const rows = new Map();
   const add = (key, col, extra) => { const r = rows.get(key) || { n: 0, col, extra }; r.n++; rows.set(key, r); };
   S.sp.forEach(s => add(spKey(s), SPCOL[spKey(s)] || SPCOL[s.k]));
-  S.plants.forEach(p => add(p.id, '#6fa34f', Math.round(p.g * 100) + '%'));
+  S.plants.forEach(p => add(p.id, '#6fa34f', TR(...plantStage(p.g).slice(1))));
   S.mush.forEach(m => add(m.id, '#d59a5c'));
   (S.deco || []).forEach(d => add(d.id, '#c9c4b8'));
-  $('#splist').innerHTML = rows.size ? [...rows].map(([k, r]) => `<button class="sp${fx.hl && fx.hl.k === k ? ' on' : ''}" data-sp="${k}"><i style="background:${r.col}"></i>${esc(nm(DEXI[k]))}<span>${r.extra ? TR('자람 ', 'grown ') + r.extra : '×' + r.n}</span></button>`).join('')
+  $('#splist').innerHTML = rows.size ? [...rows].map(([k, r]) => `<button class="sp${fx.hl && fx.hl.k === k ? ' on' : ''}" data-sp="${k}"><i style="background:${r.col}"></i>${esc(nm(DEXI[k]))}<span>${r.extra ? (r.n > 1 ? '×' + r.n + ' · ' : '') + r.extra : '×' + r.n}</span></button>`).join('')
     : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
 }
 function renderChart() {
@@ -1483,7 +1500,7 @@ function renderDesign() {
   const d = steps[S.step];
   el.innerHTML = `<h2>${nm(d)}<small>${S.step + 1} / 3</small></h2><div class="opts">${d.opts.map(o => `<button class="opt${S.design[d.key] === o.v ? ' on' : ''}" data-opt="${o.v}"><b>${nm(o)}</b>${LANG === 'en' ? o.de : o.dk}</button>`).join('')}</div>`;
 }
-function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); renderFeed(); renderStages(); renderSpecies(); renderChart(); renderLog(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
+function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); renderFeed(); renderStages(); renderSpecies(); renderChart(); renderLog(); renderReqs(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
 
 // ---- §15.2 button clicks, closing the lid, curtain and airing ----
 document.addEventListener('click', e => {
@@ -1496,7 +1513,7 @@ document.addEventListener('click', e => {
   if (t.id === 'redo') { S.design = {}; S.step = 0; fx.fill = {}; renderAll(); save(); return; }
   if (t.id === 'closeLid') return closeLid();
   if (t.dataset.act) return doAct(t.dataset.act);
-  if (t.dataset.cur) { S.curtain = +t.dataset.cur; log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); renderAll(); save(); return; }
+  if (t.dataset.cur) { if (S.curtain !== +t.dataset.cur) reqAdd('curtain'); S.curtain = +t.dataset.cur; log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); renderAll(); save(); return; }
   if (t.dataset.sp) { fx.hl = fx.hl && fx.hl.k === t.dataset.sp ? null : { k: t.dataset.sp, until: performance.now() + 4000 }; renderSpecies(); return; }
   if (t.dataset.close !== undefined) return closeSheet();
   if (t.dataset.buy) return buy(t.dataset.buy);
@@ -1526,11 +1543,12 @@ function closeLid() {
   setTimeout(() => { discover('root'); guide(TR('뿌리 요정이 빼꼼! 지금부터 병 속 시간이 빠르게 흘러요.', 'A root sprite peeks out! Jar time now runs fast.')); renderAll(); }, 1300);
 }
 function doAct(a) {
-  if (a === 'curtain') { S.curtain = (S.curtain + 1) % 3; log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); }
+  if (a === 'curtain') { S.curtain = (S.curtain + 1) % 3; reqAdd('curtain'); log('커튼: ' + CURTAIN[S.curtain].ko, 'Curtain: ' + CURTAIN[S.curtain].en); }
   if (a === 'vent') {
     S.vent = 2; S.vents++; S.H = Math.max(30, S.H - 10); S.M = Math.max(0, S.M - 5); syncMold(); S.fog = S.fog.map(f => f * .5); fx.liftT = performance.now();
-    log('뚜껑을 열어 환기했어요. 습도가 내려가요.', 'You aired out the jar. Humidity drops.'); say(TR('후~ 상쾌해요', 'Fresh air!'), 200, 140);
+    log('뚜껑을 열어 환기했어요. 습도가 내려가요.', 'You aired out the jar. Humidity drops.'); say(TR('후~ 상쾌해요', 'Fresh air!'), 200, 140); reqAdd('vent');
   }
+  if (a === 'trim') trim();
   if (a === 'shop') return openShop();
   if (a === 'dex') return openDex();
   if (a === 'log') return openLog();
@@ -1596,7 +1614,7 @@ function openLog() {
 function openHelp() {
   openSheet(`<h2>${TR('병 속 정원', 'Jar Garden')}${X()}</h2>
     <p>${TR('유리병 속에 작은 숲을 만들고, 그 안에 사는 정령과 식물을 도감에 모아요.', 'Build a tiny forest in a glass jar and collect the sprites and plants that live there.')}</p>
-    <p>• ${TR('병 속 하루는 실제 2시간이에요. 앱을 닫아 둬도 병은 자라요.', 'One jar day is 2 real hours. The jar grows while the app is closed.')}</p>
+    <p>• ${TR('병 속 하루는 실제 48분이에요. 앱을 닫아 둬도 병은 자라요.', 'One jar day is 48 real minutes. The jar grows while the app is closed.')}</p>
     <p>• ${TR('유리에 김이 서리면 문질러 닦고, 하얀 곰팡이는 눌러서 치워요.', 'Rub fogged glass to wipe it, and tap white mold to clear it.')}</p>
     <p>• ${TR('뿌리 요정은 흙을, 이슬 솜뭉치는 곰팡이를, 조약돌 뚱이는 낙엽을 맡아요.', 'Root sprites tend the soil, dew puffs eat mold, pebble rolies eat leaves.')}</p>
     <p>• ${TR('계기판의 초록 칸이 알맞은 범위예요. 벗어나도 병이 갑자기 망가지지는 않아요.', 'The green band on each gauge is the comfy range. Leaving it never ruins the jar suddenly.')}</p>
@@ -1610,6 +1628,55 @@ function termsHTML() { return `<div class="note muted" style="font-size:12.5px">
 $('#btnHelp').onclick = openHelp;
 $('#btnTerms').onclick = () => openSheet(`<h2>${TR('이용 안내', 'Terms of use')}${X()}</h2>${termsHTML()}`);
 $('#btnLang').onclick = () => { LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem(LKEY, LANG); } catch (e) { } if (S.guide) guide(null); renderAll(); };
+// ================= §19 tending and today's requests =================
+// ---- §19.1 tending: tidy a tired or overgrown plant, or sweep up a pile of leaves (coins up to TRIM_PAID a day) ----
+const TRIM_PAID = 5;
+function trim() {
+  const tired = S.plants.filter(p => p.hp < .7 || p.g > 2.2).sort((a, b) => a.hp - b.hp)[0];
+  if (!tired && S.litter < 1.2) { say(TR('지금은 다듬을 곳이 없어요', 'Nothing to tend right now'), 200, 160); return; }
+  if (tired) { tired.hp = Math.min(1, tired.hp + .25); if (tired.g > 2.2) tired.g -= .2; S.litter += .15; log(josa(DEXI[tired.id].ko, '을', '를') + ' 다듬었어요.', 'Tended the ' + DEXI[tired.id].en + '.'); }
+  else { S.litter -= .6; S.N = Math.min(100, S.N + 2); log('쌓인 낙엽을 흙에 섞었어요.', 'Mixed the fallen leaves into the soil.'); }
+  const dk = dayKey(Date.now()); if (!S.trimDay || S.trimDay.day !== dk) S.trimDay = { day: dk, n: 0 };
+  if (S.trimDay.n < TRIM_PAID) { S.trimDay.n++; S.coins += 2; say(TR('싹둑! +2', 'Snip! +2'), 200, 160); } else say(TR('싹둑!', 'Snip!'), 200, 160);
+  reqAdd('trim');
+}
+// ---- §19.2 today's requests: three small asks from the sprites each real day ----
+const REQS = [
+  { id: 'wipe', n: 2, coin: 6, ko: '김 서린 유리 2번 닦기', en: 'Wipe the fogged glass twice' },
+  { id: 'mold', n: 2, coin: 6, ko: '곰팡이 2개 치우기', en: 'Clear 2 mold spots' },
+  { id: 'pet', n: 3, coin: 4, ko: '정령을 3번 톡 쓰다듬기', en: 'Pat a sprite 3 times' },
+  { id: 'trim', n: 2, coin: 6, ko: '식물 2번 다듬기', en: 'Tend the plants twice' },
+  { id: 'vent', n: 1, coin: 3, ko: '뚜껑 열어 환기하기', en: 'Air out the jar' },
+  { id: 'visit', n: 1, coin: 8, ko: '손님 한 명 맞이하기', en: 'Welcome a visitor' },
+  { id: 'zoomFind', n: 1, coin: 5, ko: '가장 가까이 확대해서 정령 찾기', en: 'Zoom all the way in and tap a sprite' },
+  { id: 'curtain', n: 1, coin: 4, ko: '커튼을 바꿔 빛 맞추기', en: 'Change the curtain' },
+];
+const REQ_BONUS = 5;   // all three done
+function reqDay() {
+  if (S.phase !== 'live') return;
+  const dk = dayKey(Date.now()); if (S.req && S.req.day === dk) return;
+  const R0 = mulberry32([...dk].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7)), pool = REQS.map(r => r.id), list = [];
+  while (list.length < 3) list.push({ id: pool.splice((R0() * pool.length) | 0, 1)[0], c: 0 });
+  S.req = { day: dk, list, bonus: false };
+}
+function reqAdd(id, a = 1) {
+  if (catchingUp || S.phase !== 'live') return; reqDay();
+  const q = S.req.list.find(x => x.id === id && x.c < REQS.find(r => r.id === id).n); if (!q) return;
+  const r = REQS.find(r => r.id === id); q.c = Math.min(r.n, q.c + a);
+  if (q.c >= r.n) {
+    S.coins += r.coin; log('부탁 완료: ' + r.ko + ' (코인 +' + r.coin + ')', 'Request done: ' + r.en + ' (+' + r.coin + ' coins)');
+    setTimeout(() => say(TR('부탁 완료! +' + r.coin, 'Request done! +' + r.coin), 200, 120), 700);
+    if (!S.req.bonus && S.req.list.every(x => x.c >= REQS.find(r => r.id === x.id).n)) { S.req.bonus = true; S.coins += REQ_BONUS; log('오늘의 부탁을 모두 들어줬어요! 코인 +' + REQ_BONUS, 'All of today’s requests done! +' + REQ_BONUS + ' coins'); }
+  }
+  renderReqs(); renderHeader(); save();
+}
+function renderReqs() {
+  const box = $('#reqbox'); if (S.phase !== 'live') { box.hidden = true; return; } reqDay(); box.hidden = false;
+  $('#hReq').textContent = TR('오늘의 부탁', 'Today’s requests') + (S.req.bonus ? ' ✓' : '');
+  $('#reqlist').innerHTML = S.req.list.map(x => { const r = REQS.find(r => r.id === x.id), done = x.c >= r.n; return `<div class="req${done ? ' done' : ''}"><span>${esc(nm(r))}</span><b>${x.c}/${r.n}</b><em>🪙 ${r.coin}</em></div>`; }).join('')
+    + `<div class="muted" style="font-size:12px">${TR('셋 다 들어주면 코인 +' + REQ_BONUS + ' · 내일 새 부탁이 와요', 'Finish all three for +' + REQ_BONUS + ' · new ones tomorrow')}</div>`;
+}
+
 // ================= §17 discovery card =================
 let cardOpen = false, cardId = null;
 function showNextCard() {
