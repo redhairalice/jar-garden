@@ -64,6 +64,12 @@ h3 .fold { display: flex; align-items: center; gap: 5px; width: 100%; text-align
 .maphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pname { font-size: 18px; font-weight: 700; }
 .psub { color: var(--muted); font-size: 13px; }
+/* desktop: shelf, jar name and quests move to the right column so the jar gets the whole height */
+body.wide .mapcol { justify-content: center; }
+body.wide #side .maphead { margin-top: -4px; }
+body.wide #side #quests { max-width: none; }
+body.wide #side .shelfbar { justify-content: flex-start; }
+body.wide #side .shelfrow { grid-auto-columns: 1fr; width: 100%; }
 #stage { position: relative; width: 100%; max-width: calc((100svh - 450px) * var(--cw, 400) / 480); min-width: 240px; margin: 0 auto; }
 #cv { display: block; width: 100%; height: auto; aspect-ratio: 400 / 480; border-radius: 18px; touch-action: none; background: #121612; box-shadow: 0 0 0 1px var(--line), 0 10px 30px rgba(0,0,0,.35); }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
@@ -112,6 +118,7 @@ h3 .fold { display: flex; align-items: center; gap: 5px; width: 100%; text-align
 #quests { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; margin: 0 auto; }
 #quests[hidden] { display: none; }
 @media (min-width: 1101px) { #app { height: 100%; } .side, .mapcol { overflow-y: auto; } .main { overflow: hidden; } }
+body.wide #stage { max-width: calc((100svh - 200px) * var(--cw, 400) / 480); }
 body.designing #stage { max-width: calc((100svh - 500px) * var(--cw, 400) / 480); }
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 300px; } }
 @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } #statebox { display: none; } }
@@ -227,7 +234,7 @@ const HOUR_MS = 2 * 60 * 1000;          // 1 jar hour = 2 real minutes  (1 jar d
 const REAL_MS_PER_JAR_DAY = 24 * HOUR_MS;
 const INTRO_MS = DEV ? 120 : 1200;       // first visit: 1 jar hour = 1.2 s
 // the canvas is wider on a desktop screen (the jar world stays 400 wide, centred); chosen once when the page opens
-const WIDE = window.innerWidth > 1100, CW = WIDE ? 640 : 400, CH = 480, OX = (CW - 400) / 2;
+const WIDE = window.innerWidth > 900, CW = WIDE ? 640 : 400, CH = 480, OX = (CW - 400) / 2;
 const TCX = 200, TW = 290;   // the game's 1-D x across the jar runs JX0..JX1; the scene maps it onto the soil
 const JX0 = TCX - TW / 2, JX1 = TCX + TW / 2;
 const SPR = 1.4;  // SPR: on-jar size of sprites and plants
@@ -846,6 +853,7 @@ const cv = $('#cv'), ctx = cv.getContext('2d');
 let DPR = 1;
 function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; cv.style.aspectRatio = CW + ' / ' + CH; document.documentElement.style.setProperty('--cw', CW); }
 resize(); window.addEventListener('resize', resize);
+if (WIDE) { document.body.classList.add('wide'); const side = $('#side'); side.prepend($('#quests')); side.prepend($('.maphead')); side.prepend($('#shelf')); }
 const RT = new WeakMap();   // per-sprite animation state
 const fx = { fill: {}, lidT: 0, liftT: -1e9, bubble: null, parts: [], pourAt: {}, hits: [] };
 let fogCv = document.createElement('canvas'); fogCv.width = FW; fogCv.height = FH;
