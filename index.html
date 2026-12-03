@@ -120,9 +120,10 @@ body.designing #stage { max-width: calc((100svh - 500px) * 400 / 480); }
 #hud { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; padding: 5px 7px; border-radius: 10px; background: rgba(18, 23, 20, .62); border: 1px solid rgba(255, 255, 255, .08); pointer-events: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 #hud[hidden] { display: none; }
 .hud-row { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1; }
-.hud-bar { position: relative; width: 46px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .14); }
-.hud-band { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: rgba(111, 158, 82, .55); }
-.hud-dot { position: absolute; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.hud-bar { position: relative; width: 54px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
+.hud-band { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: rgba(111, 158, 82, .55); }
+.hud-tick { position: absolute; top: 50%; width: 2px; height: 8px; border-radius: 1px; background: #fff; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.hud-tick.out { background: #f0a35a; }
 #guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(18, 23, 20, .9); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #guide[hidden] { display: none; }
 #bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: rgba(18, 23, 20, .92); border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
@@ -1475,7 +1476,7 @@ function renderGauges() {
   el.innerHTML = g.map(([n, v, [a, b], txt]) => `<div class="tile"><div class="k">${n}</div><div class="v">${S.phase === 'design' ? '–' : txt}</div><div class="bar"><div class="band" style="left:${a}%;width:${b - a}%"></div>${S.phase === 'design' ? '' : `<div class="fill" style="left:${clamp(v, 1, 99)}%"></div>`}</div></div>`).join('');
   if (hud) {
     hud.hidden = S.phase === 'design';
-    if (!hud.hidden) hud.innerHTML = g.map(([, v, [a, b], , ic]) => `<div class="hud-row"><span>${ic}</span><div class="hud-bar"><div class="hud-band" style="left:${a}%;width:${b - a}%"></div><div class="hud-dot" style="left:${clamp(v, 2, 98)}%"></div></div></div>`).join('');
+    if (!hud.hidden) hud.innerHTML = g.map(([, v, [a, b], , ic]) => `<div class="hud-row"><span>${ic}</span><div class="hud-bar"><div class="hud-band" style="left:${a}%;width:${b - a}%"></div><div class="hud-tick${v < a || v > b ? ' out' : ''}" style="left:${clamp(v, 2, 98)}%"></div></div></div>`).join('');
   }
 }
 function renderActions() {
