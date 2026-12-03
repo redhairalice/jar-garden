@@ -59,6 +59,7 @@ html, body { height: 100%; }
 .roster { border-right: 1px solid var(--line); }
 .side { border-left: 1px solid var(--line); }
 h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .2px; }
+h3 .fold { display: flex; align-items: center; gap: 5px; width: 100%; text-align: left; padding: 0; }
 .mapcol { padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .maphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pname { font-size: 18px; font-weight: 700; }
@@ -209,7 +210,7 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
     </div>
     <aside class="side" id="side">
       <div id="statebox"><h3 id="hState"></h3><div class="tiles2" id="gauges"></div></div>
-      <div><h3 id="hLife"></h3><div id="splist"></div></div>
+      <div><h3><button type="button" id="hLife" class="fold" aria-expanded="false"></button></h3><div id="splist"></div></div>
       <div><h3 id="hChart"></h3><canvas id="chart" width="600" height="220"></canvas><div class="legend" id="legend"></div></div>
     </aside>
   </div>
@@ -1461,7 +1462,7 @@ function renderHeader() {
   $('#coins').textContent = '🪙 ' + S.coins;
   $('#btnLang').textContent = LANG === 'en' ? '한' : 'EN';
   $('#btnTerms').textContent = TR('이용 안내', 'Terms of use');
-  const H = { hShelf: ['선반', 'Shelf'], hFeed: ['새로 발견', 'Discoveries'], hState: ['이 병의 현재 상태', 'This jar now'], hStages: ['진행 단계', 'Milestones'], hLife: ['병 속 식구', 'Who lives here'], hChart: ['습도 · 곰팡이 · 양분', 'Humidity · mold · food'], hLog: ['이 병의 기록', 'Jar journal'] };
+  const H = { hShelf: ['선반', 'Shelf'], hFeed: ['새로 발견', 'Discoveries'], hState: ['이 병의 현재 상태', 'This jar now'], hStages: ['진행 단계', 'Milestones'], hChart: ['습도 · 곰팡이 · 양분', 'Humidity · mold · food'], hLog: ['이 병의 기록', 'Jar journal'] };
   for (const k in H) { const el = $('#' + k); if (el) el.textContent = TR(...H[k]); }
 }
 function renderGauges() {
@@ -1526,9 +1527,23 @@ function renderStages() {
   if (!$('#stages')) return;
   $('#stages').innerHTML = STAGES.map(([id, ko, en, f]) => { const d = f(), day = d && d.d; return `<li class="${d ? 'done' : ''}"><span class="pip"></span><span>${TR(ko, en)}</span><small>${day ? TR(day + '일째', 'day ' + day) : d ? '✓' : ''}</small></li>`; }).join('');
 }
+const LIFE_KEY = 'jargarden-life-open';
+let lifeOpen = (() => { try { return localStorage.getItem(LIFE_KEY) === '1'; } catch (e) { return false; } })();
 const SPCOL = { root: '#e8c99a', dew: '#cfd8dc', pebble: '#a9a297', dew_pink: '#f4a9c4', pebble_acorn: '#b6824a', root_bud: '#f29bb5' };
 function spKey(s) { return s.v ? { pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[s.v] : s.baby ? s.k + '_baby' : s.k; }
 function renderSpecies() {
+  const total = S.plants.length + S.sp.length + S.mush.length + (S.deco || []).length;
+  const btn = $('#hLife');
+  if (btn) {
+    btn.textContent = `${lifeOpen ? '▾' : '▸'} ${TR('병 속 식구', 'Who lives here')} · ${total}`;
+    btn.setAttribute('aria-expanded', lifeOpen ? 'true' : 'false');
+  }
+  if (!lifeOpen) {
+    $('#splist').innerHTML = total
+      ? `<div class="muted" style="font-size:12.5px">${TR(`식물 ${S.plants.length} · 정령 ${S.sp.length} · 손님 ${S.mush.length}`, `Plants ${S.plants.length} · Sprites ${S.sp.length} · Visitors ${S.mush.length}`)}</div>`
+      : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
+    return;
+  }
   const rows = new Map();
   const add = (key, col, extra) => { const r = rows.get(key) || { n: 0, col, extra }; r.n++; rows.set(key, r); };
   S.sp.forEach(s => add(spKey(s), SPCOL[spKey(s)] || SPCOL[s.k]));
@@ -1538,6 +1553,11 @@ function renderSpecies() {
   $('#splist').innerHTML = rows.size ? [...rows].map(([k, r]) => `<button class="sp${fx.hl && fx.hl.k === k ? ' on' : ''}" data-sp="${k}"><i style="background:${r.col}"></i>${esc(nm(DEXI[k]))}<span>${r.extra ? (r.n > 1 ? '×' + r.n + ' · ' : '') + r.extra : '×' + r.n}</span></button>`).join('')
     : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
 }
+$('#hLife').onclick = () => {
+  lifeOpen = !lifeOpen;
+  try { localStorage.setItem(LIFE_KEY, lifeOpen ? '1' : '0'); } catch (e) { }
+  renderSpecies();
+};
 function renderChart() {
   const cvs = $('#chart'), c = cvs.getContext('2d'), W = cvs.width, H = cvs.height, h = S.hist || [];
   c.clearRect(0, 0, W, H); c.strokeStyle = '#26302a'; c.lineWidth = 1; for (const y of [.25, .5, .75]) { c.beginPath(); c.moveTo(0, H * y); c.lineTo(W, H * y); c.stroke(); }
