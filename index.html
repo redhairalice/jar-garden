@@ -942,7 +942,7 @@ function mossTopImage(sf, key) {
   const path = (theme().assets.textures || {})[key], im = path && TEXI[path], photo = !!(im && im.complete && im.naturalWidth > 0);
   const id = `${theme().id}:${key}:${sf.r.toFixed(2)}:${photo ? path : 'drawn'}`;
   if (MOSS_TOPS.has(id)) return MOSS_TOPS.get(id);
-  const scale = 2, pad = 4, rx = sf.r, ry = sf.r * KY, w = 2 * (rx + pad), h = 2 * (ry + pad);
+  const scale = 3, pad = 4, rx = sf.r, ry = sf.r * KY, w = 2 * (rx + pad), h = 2 * (ry + pad);
   const v = document.createElement('canvas'); v.width = Math.ceil(w * scale); v.height = Math.ceil(h * scale); v._logicalWidth = w; v._logicalHeight = h;
   const c = v.getContext('2d'); c.scale(scale, scale);
   c.fillStyle = pat(c, key, KY, .4); c.fillRect(0, 0, w, h);
@@ -1043,11 +1043,11 @@ function corkPat(c) {
   const p = c.createPattern(TEX.cork, 'repeat'); if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / TK)); return p;
 }
 // ================= §13 the jar: shape, pouring, camera, zoom, drawScene =================
-// the jar, seen from above at about 48°
+// the jar, seen from above at about 30° (a quarter view); the same angle at every zoom step
 // A level circle of radius r at height h shows as an ellipse centred (CX, hY(h)) with radii r and r*KY.
 // Game logic keeps its 1-D x (JX0..JX1); onSurf() turns x plus a depth z into a spot on the soil.
-const VIEW = 48 * Math.PI / 180, KY = Math.sin(VIEW), KV = Math.cos(VIEW);
-const CX = 200, BY = 372, HJ = 430, RMAX = 140, NECK = .28;
+const VIEW = 30 * Math.PI / 180, KY = Math.sin(VIEW), KV = Math.cos(VIEW);
+const CX = 200, BY = 396, HJ = 400, RMAX = 140, NECK = .28;
 const LG = { gravel: 36, char: 12, soil: 62 };
 function jarR(h) {   // teardrop: round base, straight-ish shoulders, a short neck
   const t = clamp(h / HJ, 0, 1);
@@ -1077,9 +1077,10 @@ const frac = v => v - Math.floor(v);
 function zOf(o) { if (o.z == null) o.z = frac(Math.sin(o.x * 12.9898 + String(o.id || o.k).length * 7.1) * 43758.5) * 1.7 - .85; return o.z; }
 // Things in the jar are small next to it, so that with the camera inside they are drawn at their own size (sharp, no zoom).
 // Zoom steps: 1 shows the whole jar from outside; from Z_IN up the camera is inside, looking down at the soil.
-const ZOOMS = [1, 1.7, 2.6, 3.6], Z_IN = 1.7;
+const CAN_BLUR = (() => { try { const x = document.createElement('canvas').getContext('2d'); x.filter = 'blur(1px)'; return x.filter === 'blur(1px)'; } catch (e) { return false; } })();
+const ZOOMS = [1, 2.3, 3.1, 4], Z_IN = 2.3;
 const IK = 1.3 / ZOOMS[ZOOMS.length - 1];
-const VX = 110, VB = 90, VF = 70;   // the patch of soil the inside camera sees: ±VX across, VB behind and VF in front of the middle
+const VX = 110, VB = 58, VF = 48;   // the patch of soil the inside camera sees: ±VX across, VB behind and VF in front of the middle
 function onSurf(x, z, sf) { return surfXY(clamp((x - TCX) / (TW / 2), -1, 1), z, sf); }
 function surfXY(u, z, sf) {   // u, z in -1..1 -> [x, y, size factor]
   const Y = sf.y + (z < 0 ? z * VB : z * VF), X = CX + u * VX * (1 - .25 * Math.max(0, -z));
@@ -1162,7 +1163,7 @@ function setZoom(d) { zoomLv = clamp(zoomLv + d, 0, ZOOMS.length - 1); try { loc
 function renderZoom() { const b = document.querySelectorAll('#zoom button'); if (b.length) { b[0].disabled = zoomLv === 0; b[1].disabled = zoomLv === ZOOMS.length - 1; } }
 function camera(hTop) {   // looks at the surface at height hTop: its far edge sits near the top of the view
   const zt = ZOOMS[zoomLv]; view.z += (zt - view.z) * .14; if (Math.abs(zt - view.z) < .002) view.z = zt;
-  const z = view.z, k = clamp((z - 1) / (Z_IN - 1), 0, 1), r = jarR(hTop), sy = hY(hTop), wy0 = sy - r * KY + 200 / z;
+  const z = view.z, k = clamp((z - 1) / (Z_IN - 1), 0, 1), r = jarR(hTop), sy = hY(hTop), wy0 = sy - r * KY + 130 / z;   // far edge of the soil about 110 px from the top, leaving the back glass above it
   const mx = Math.max(0, r * .9 - 200 / z), my = Math.max(0, sy + r * KY * .85 - 240 / z - wy0);
   view.px = clamp(view.px, -mx, mx); view.py = clamp(view.py, 0, my);
   const wx = 200 + (CX + view.px - 200) * k, wy = 240 + (wy0 + view.py - 240) * k;
@@ -1170,7 +1171,8 @@ function camera(hTop) {   // looks at the surface at height hTop: its far edge s
 }
 const toWorld = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [(x - m.tx) / m.z, (y - m.ty) / m.z]; };
 const toScreen = (x, y) => { const m = fx.cam || { z: 1, tx: 0, ty: 0 }; return [x * m.z + m.tx, y * m.z + m.ty]; };
-function fogBox() { return (fx.camk || 0) > .5 ? { x0: 0, x1: CW, y0: 0, y1: CH, s: true } : FB; }
+// fog lives on the glass: seen from outside it covers the whole jar; from inside (no front glass) only the back wall above the soil
+function fogBox() { if ((fx.camk || 0) <= .5) return FB; const sf = surf(); return { x0: FB.x0, x1: FB.x1, y0: FB.y0, y1: sf.y - sf.r * KY + 6 }; }
 function drawGlass(c, lk, front) {
   const rn = jarR(HJ), ry = hY(HJ);
   c.lineWidth = 3; c.strokeStyle = rgbA(LIT.tint.map(x => x * .8 | 0), .3); c.stroke(JAR); c.lineWidth = 1; c.strokeStyle = rgbA(LIT.tint, .5); c.stroke(JAR);
@@ -1232,6 +1234,7 @@ function drawScene(now, c = ctx, o = {}) {
     const DB = mulberry32(41); for (let i = 0; i < 30; i++) { const a = Math.PI * (1 + DB()), up = 3 + DB() ** 2 * 24, size = .35 + DB() * .65; c.fillStyle = `rgba(235,245,240,${.22 + DB() * .28})`; ell(c, CX + Math.cos(a) * sf.r * 1.008, sf.y + Math.sin(a) * sf.r * KY - up - 1.5, size, size * (1.1 + DB() * .7)); c.fill(); }
     c.restore();
   }
+  if (!th && ck > .5) drawFog(c, fogBox());   // inside: condensation on the back wall, behind the plants
   // moss carpet spreading out from the middle, then everything standing on it, back to front
   const fm = layerF('moss', now), mosses = S.plants.filter(p => isSurf(p.id)), mids = mosses.length ? mosses : (S.design.moss ? [{ id: S.design.moss, g: .25, hp: 1 }] : []);
   const items = [];
@@ -1306,7 +1309,11 @@ function drawScene(now, c = ctx, o = {}) {
       if (!th) { r.px = x; r.py = y; } hits.push({ s, x, y, r: (s.baby ? 20 : 27) * k });
     } });
   });
-  items.sort((a, b) => a.y - b.y).forEach(it => it.f());
+  items.sort((a, b) => a.y - b.y);
+  if (!th && ck > 0 && CAN_BLUR && items.length < 60) {
+    const fy = (240 - cam.ty) / cam.z, maxB = ck * (.6 + .45 * cam.z);
+    items.forEach(it => { const b = maxB * clamp((Math.abs(it.y - fy) * cam.z - 70) / 120, 0, 1); if (b < .3) return it.f(); c.save(); c.filter = `blur(${b.toFixed(1)}px)`; it.f(); c.restore(); });
+  } else items.forEach(it => it.f());
   // window light across the jar, and the curved glass darkening toward its edges
   const sunInJar = ({ day: 1, dawn: .62, dusk: .42 })[mode] || 0;
   if (sunInJar > 0) {
@@ -1317,8 +1324,7 @@ function drawScene(now, c = ctx, o = {}) {
   }
   { const g = dir > 0 ? c.createLinearGradient(FB.x0, FB.y0, FB.x1, FB.y1) : c.createLinearGradient(FB.x1, FB.y0, FB.x0, FB.y1); g.addColorStop(0, rgbA(LIT.temp, .1 * lk)); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); c.fillStyle = g; c.fill(JAR); }
   if (ck < 1) { c.globalAlpha = 1 - ck; c.lineWidth = 20; c.strokeStyle = 'rgba(6,14,10,.25)'; c.stroke(JAR); c.lineWidth = 6; c.strokeStyle = 'rgba(170,205,188,.1)'; c.stroke(JAR); c.globalAlpha = 1; }
-  const fbx = th ? FB : fogBox();
-  if (!fbx.s) drawFog(c, fbx);
+  if (th || ck <= .5) drawFog(c, th ? FB : fogBox());
   c.restore();
   if (!th) drawParts(c, now);
   const showCork = S.phase !== 'design' || fx.lidT;
@@ -1341,7 +1347,6 @@ function drawScene(now, c = ctx, o = {}) {
     for (const [x, y, r, col] of [[30, 470, 90, '40,70,24'], [380, 480, 110, '34,60,20'], [200, 520, 120, '30,52,18']]) { g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},.85)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
     g = c.createRadialGradient(200, 220, 160, 200, 240, 340); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH);
     c.globalAlpha = 1;
-    const fbx = fogBox(); if (fbx.s) drawFog(c, fbx);
   }
   if (th) return;
   if (night) {
@@ -1542,7 +1547,7 @@ function renderSpecies() {
   }
   if (!lifeOpen) {
     $('#splist').innerHTML = total
-      ? `<div class="muted" style="font-size:12.5px">${TR(`식물 ${S.plants.length} · 정령 ${S.sp.length} · 손님 ${S.mush.length}`, `Plants ${S.plants.length} · Sprites ${S.sp.length} · Visitors ${S.mush.length}`)}</div>`
+      ? `<div class="muted" style="font-size:12.5px">${TR(`식물 ${S.plants.length} · 정령 ${S.sp.length} · 손님 ${S.mush.length}` + ((S.deco || []).length ? ` · 소품 ${S.deco.length}` : ''), `Plants ${S.plants.length} · Sprites ${S.sp.length} · Visitors ${S.mush.length}` + ((S.deco || []).length ? ` · Decor ${S.deco.length}` : ''))}</div>`
       : `<span class="muted">${TR('뚜껑을 닫으면 식구가 생겨요.', 'Close the lid and someone moves in.')}</span>`;
     return;
   }
