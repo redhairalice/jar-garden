@@ -554,13 +554,22 @@ function tick(ts) {
     }
   }
   // §7.7 visitors
-  const LIFE = { snail: 72, frog: 24, slime: 48 };
+  const LIFE = { snail: 72, frog: 24, slime: 48, springtail: 48, snail_pin: 36, amber_sap: 72 };
   S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < (LIFE[m.id] || 36));
   if (live && !vent && S.H > 84 && S.litter > .8 && !S.mush.some(m => m.id === 'snail') && Math.random() < .015) {
     S.mush.push({ id: 'snail', x: freeX(), age: 0 }); log('흰껍질 달팽이가 쉬어 가요.', 'A white-shell snail stopped by.'); discover('snail'); reqAdd('visit');
   }
   if (live && !vent && S.H > 88 && (L < 50) && !S.mush.some(m => m.id === 'frog') && Math.random() < .006) {
     S.mush.push({ id: 'frog', x: freeX(), age: 0 }); log('꼬마 청개구리가 나타났어요!', 'A little tree frog appeared!'); discover('frog'); reqAdd('visit');
+  }
+  if (live && !vent && S.H > 80 && S.M > 5 && S.litter > .3 && !S.mush.some(m => m.id === 'springtail') && Math.random() < .02) {
+    S.mush.push({ id: 'springtail', x: freeX(), age: 0 }); log('톡토기가 곰팡이를 청소하러 왔어요.', 'A springtail came to clean up mold.'); discover('springtail'); reqAdd('visit');
+  }
+  if (live && !vent && S.H > 85 && S.curtain === 1 && hasPlant('moss_silk') && !S.mush.some(m => m.id === 'snail_pin') && Math.random() < .004) {
+    S.mush.push({ id: 'snail_pin', x: freeX(), age: 0 }); log(josa(DEXI.snail_pin.ko, '이', '가') + ' 찾아왔어요.', DEXI.snail_pin.en + ' came to visit.'); discover('snail_pin'); reqAdd('visit');
+  }
+  if (live && (S.deco || []).some(d => d.id === 'driftwood') && jarDay() >= 5 && L > 60 && S.N > 60 && !S.mush.some(m => m.id === 'amber_sap') && Math.random() < .01) {
+    S.mush.push({ id: 'amber_sap', x: freeX(), age: 0 }); log('유목에서 호박빛 수액 구슬이 배어 나왔어요.', 'An amber sap drop seeped from the driftwood.');
   }
   if (live && !vent && S.H > 82 && S.mush.length < 3 && Math.random() < .03 * (L < 50 ? 1.6 : 1)) {
     const r = Math.random();
