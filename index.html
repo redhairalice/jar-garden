@@ -1262,7 +1262,7 @@ function drawScene(now, c = ctx, o = {}) {
     items.push({ y, f: () => {
       let cy = y - 16 * k;
       if (imgOK(m.id, v)) { const hh = drawImg(c, m.id, x, y + 6 * k, k, v); cy = y + 6 * k - hh / 2; } else { c.save(); c.translate(x, y - 2 * k); c.scale(SPR * k, SPR * k); drawMush(c, m.id); c.restore(); }
-      ring(m.id, x, cy, 24 * k); hits.push({ name: m.id, x, y: cy, r: 22 * k });
+      ring(m.id, x, cy, 24 * k); hits.push({ name: m.id, m, x, y: cy, r: 22 * k });
     } });
   });
   S.sp.forEach(s => {
@@ -1391,6 +1391,7 @@ cv.addEventListener('pointerdown', e => {
       const h = fx.hits[i]; if (Math.hypot(h.x - x, h.y - y) > h.r) continue;
       if (h.s) { const r = RT.get(h.s); if (r) r.hop = 14; if (S.phase === 'live') { reqAdd('pet'); if (zoomLv === ZOOMS.length - 1) reqAdd('zoomFind'); } say(nm2(h.s) + (h.s.baby ? TR(' (아기)', ' (baby)') : ''), h.x, h.y - 22); return; }
       if (h.mold) { const j = S.mold.indexOf(h.mold); if (j >= 0) { S.mold.splice(j, 1); S.M = Math.max(0, S.M - 8); S.coins += 2; reqAdd('mold'); say(TR('곰팡이 치움 +2', 'Mold cleared +2'), h.x, h.y - 20); renderAll(); save(); } return; }
+      if (h.m && h.m.id === 'amber_sap') { const j = S.mush.indexOf(h.m); if (j >= 0) { S.mush.splice(j, 1); S.coins += 3; discover('amber_sap'); say(TR('반짝! +3', 'Shiny! +3'), h.x, h.y - 20); renderAll(); save(); } return; }
       if (h.name) { say(nm(DEXI[h.name]) + (h.p ? ' · ' + TR(...plantStage(h.p.g).slice(1)) : ''), h.x, h.y - 26); return; }
     }
     if (fogAt(ex, ey) > .25) { wiping = true; wipeStart = fogAvg(); wipeAt(ex, ey); return; }
