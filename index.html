@@ -16,6 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- ===== §0 화면 스타일(CSS)과 HTML 뼈대 · 구역 지도: DESIGN_MAP.md ===== -->
 <style>
 :root {
   --paper: #0f1311;
@@ -203,7 +204,7 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
 <div id="card" hidden><div class="in"><div class="kicker" id="cardK"></div><canvas id="cardCv" width="300" height="300"></canvas><h3 id="cardN"></h3><div class="stars" id="cardS"></div><p id="cardT"></p><button class="big" id="cardOk"></button></div></div>
 <script>
 'use strict';
-// ================= basics =================
+// ================= §1 basics: speed of time, canvas size, language =================
 const $ = s => document.querySelector(s);
 const SAVE = 'jargarden-v1', LKEY = 'jargarden-lang';
 let LANG = (() => { try { const s = localStorage.getItem(LKEY); if (s === 'ko' || s === 'en') return s; } catch (e) { } return /^ko/i.test(navigator.language || 'ko') ? 'ko' : 'en'; })();
@@ -224,7 +225,7 @@ function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; le
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// ================= jar themes =================
+// ================= §2 jar themes =================
 // Look only (textures, pictures, colours, light, decorations), kept apart from the game rules.
 // Texture keys are material ids (see MAT); paths match the Gemini file names. A missing file falls back to the drawn version.
 const spriteSet = (prefix, count = 16) => Array.from({ length: count }, (_, i) => `img/${prefix}-${String(i + 1).padStart(2, '0')}.png`);
@@ -280,6 +281,7 @@ const LIT = { dir: 1, temp: TEMP['soft-daylight'], hi: [255, 255, 255], tint: [2
 function setLight(t) { LIT.dir = t.lighting.direction === 'upper-right' ? -1 : 1; LIT.temp = TEMP[t.lighting.temperature] || TEMP['soft-daylight']; LIT.hi = hexRgb(t.palette.highlight); LIT.tint = hexRgb(t.palette.glassTint); LIT.glow = hexRgb(t.palette.glow); LIT.k = t.lighting.intensity / .75; }
 const rgbA = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
 
+// ================= §3 picture files =================
 // pictures: one shared set, plus each theme's plants and decorations; anything that fails to load is drawn in code
 const COMMON_IMG = { moss_silk: spriteSet('moss-silk', 4), moss_pine: spriteSet('moss-pine'), asparagus: 'img/asparagus.webp', fittonia: spriteSet('fittonia'), daisy: 'img/daisy.webp', snail: 'img/snail.webp', frog: 'img/frog.webp', mush_cap: spriteSet('mushroom'), stones: 'img/stones.webp', driftwood: spriteSet('driftwood'), forest_leaf: spriteSet('forest-leaf') };
 function imgSources(id) {
@@ -303,7 +305,8 @@ function drawImg(c, id, x, y, k = 1, variant = 0, rot = 0) {   // bottom-center 
   c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.drawImage(im, -w / 2, -h, w, h); c.restore(); return h;
 }
 
-// ================= encyclopedia =================
+// ================= §4 content data =================
+// ---- §4.1 encyclopedia (DEX) ----
 const CATS = [['plant', '식물', 'Plants'], ['spirit', '정령', 'Sprites'], ['guest', '버섯과 손님', 'Visitors'], ['moment', '순간', 'Moments'], ['deco', '소품', 'Decor']];
 const DEX = [
   { id: 'moss_silk', cat: 'plant', r: 1, ko: '비단이끼', en: 'Velvet moss', hk: '처음 병을 만들 때 고를 수 있어요. 가게에도 있어요.', he: 'Pick it when you build the jar, or buy it at the shop.', nk: '낮고 촘촘하게 깔려 병 속 물기를 오래 붙잡아 둬요. 직사광선보다 밝은 그늘을 좋아해요.', ne: 'A low, dense carpet that holds moisture. Prefers bright shade to direct sun.' },
@@ -340,6 +343,7 @@ const DEX = [
   { id: 'm_gen3', cat: 'moment', r: 3, ko: '3세대 탄생', en: 'Third generation', hk: '정령의 손주가 태어나면…', he: 'When a sprite’s grandchild is born…', nk: '처음 데려온 정령의 손주가 태어났어요.', ne: 'The grandchild of your first sprite was born.' },
 ];
 const DEXI = Object.fromEntries(DEX.map(d => [d.id, d]));
+// ---- §4.2 plant growth values ----
 const PLANT = {
   moss_silk: { light: [35, 75], rate: .010 }, moss_pine: { light: [60, 100], rate: .010 },
   fern: { light: [30, 72], rate: .008 }, fittonia: { light: [30, 68], rate: .009 },
@@ -347,6 +351,7 @@ const PLANT = {
   meadowGround: { light: [55, 100], rate: .010 }, clover: { light: [50, 100], rate: .011 },
 };
 const PLANT_DEF = { light: [40, 90], rate: .009 };   // for plants a future theme adds without rules of their own
+// ---- §4.3 shop items and prices ----
 const SHOP = [
   { id: 'pebble', kind: 'spirit', price: 20 }, { id: 'dew', kind: 'spirit', price: 20 }, { id: 'root', kind: 'spirit', price: 15 },
   { id: 'fittonia', kind: 'plant', price: 30, max: 2 }, { id: 'fern', kind: 'plant', price: 20, max: 2 },
@@ -354,6 +359,7 @@ const SHOP = [
   { id: 'driftwood', kind: 'deco', price: 8, max: 3, theme: 'mossForest' }, { id: 'forest_leaf', kind: 'deco', price: 5, max: 4, theme: 'mossForest' },
   { id: 'moss_silk', kind: 'plant', price: 15, max: 1 }, { id: 'moss_pine', kind: 'plant', price: 15, max: 1 },
 ];
+// ---- §4.4 jar building choices ----
 const DESIGN = [
   { key: 'base', ko: '바닥 깔기', en: 'Drainage layer', opts: [
     { v: 'gravel', ko: '자갈', en: 'Gravel', dk: '물이 고이지 않게 받쳐 줘요.', de: 'Keeps water from pooling.' },
@@ -372,9 +378,10 @@ function designSteps() {   // drainage and soil are rules; the top layer's choic
   return [DESIGN[0], DESIGN[1], { key: 'moss', ko: moss ? '이끼 깔기' : '바닥 덮기', en: moss ? 'Moss' : 'Ground cover',
     opts: surf.map(v => ({ v, ko: DEXI[v] ? DEXI[v].ko : v, en: DEXI[v] ? DEXI[v].en : v, dk: (txt[v] || {}).dk || '', de: (txt[v] || {}).de || '' })) }];
 }
+// ---- §4.5 curtain light ----
 const CURTAIN = [{ ko: '활짝', en: 'Open', L: 95 }, { ko: '레이스', en: 'Lace', L: 70 }, { ko: '닫힘', en: 'Closed', L: 38 }];
 
-// ================= state =================
+// ================= §5 state, save, several jars =================
 function newState() {
   return { v: 1, phase: 'design', design: {}, step: 0, created: Date.now(), lastReal: Date.now(), jh: 0, coins: 0, curtain: 1, vent: 0, vents: 0,
     H: 70, M: 0, N: 60, litter: 0, fog: new Array(FW * FH).fill(0), plants: [], sp: [], mush: [], deco: [], mold: [], dex: {}, log: [], br: {}, flags: {},
@@ -414,7 +421,7 @@ const fogAvg = () => S.fog.reduce((a, b) => a + b, 0) / S.fog.length;
 const count = (k, baby) => S.sp.filter(s => s.k === k && (baby == null || s.baby === baby)).length;
 const hasPlant = id => S.plants.some(p => p.id === id);
 
-// ================= discovery =================
+// ================= §6 discovery (guide entry + coins) =================
 let catchingUp = null;    // array while computing time away
 const cardQ = [];
 function discover(id) {
@@ -426,7 +433,7 @@ function discover(id) {
   return true;
 }
 
-// ================= simulation: one jar hour =================
+// ================= §7 simulation: one jar hour =================
 function hourOf(ts) { return new Date(ts).getHours(); }
 function lightAt(ts) {
   const h = hourOf(ts);
@@ -453,29 +460,29 @@ function tick(ts) {
   const live = S.phase === 'live', h = hourOf(ts);
   const L = lightAt(ts), vent = S.vent > 0;
   const charF = S.design.base === 'charcoal' ? .45 : 1, soilF = S.design.soil === 'forest' ? 1.25 : 1;
-  // humidity
+  // §7.1 humidity
   const target = 86 + (L > 85 ? 5 : 0);
   S.H += (target - S.H) * .05;
   if (vent) { S.H -= 4; S.vent--; }
   S.H = clamp(S.H, 30, 98);
-  // fog on the glass
+  // §7.2 fog on the glass
   if (vent) S.fog = S.fog.map(f => f * .8);
   else {
     if (S.H > 74) addFog(.004 * (S.H - 74) / 10 * (h >= 4 && h < 9 ? 6 : 1) * (L > 85 ? 1.6 : 1));
     if (h >= 12 && h < 17) S.fog = S.fog.map(f => Math.max(0, f - .012));
   }
-  // mold
+  // §7.3 mold
   const dewA = count('dew', false), dewB = count('dew', true);
   let dM = Math.max(0, S.H - 84) * .05 * charF * soilF - dewA * .12 - dewB * .05 - (vent ? .8 : 0);
   if (live && S.H > 80 && Math.random() < .015 * charF * soilF) dM += 5;
   S.M = clamp(S.M + dM, 0, 100);
   syncMold();
-  // leaves and nutrients
+  // §7.4 leaves and nutrients
   S.plants.forEach(p => { S.litter += (isSurf(p.id) ? .0012 : .003) * p.g; });
   const eat = Math.min(S.litter, count('pebble', false) * .015 + count('pebble', true) * .006);
   S.litter -= eat;
   S.N += count('root', false) * .04 + count('root', true) * .015 + eat * 4 + (S.design.soil === 'potting' ? .01 : 0);
-  // plants
+  // §7.5 plants
   S.plants.forEach(p => {
     const d = PLANT[p.id] || PLANT_DEF; const lf = fit(L, d.light, 40), hf = fit(S.H, [58, 96], 25), nf = S.N > 10 ? 1 : .4;
     const rate = d.rate * (L > 10 ? lf : 0) * hf * nf * (S.design.soil === 'potting' ? 1.2 : 1);
@@ -486,7 +493,7 @@ function tick(ts) {
     if (p.id === 'fern' && p.g > .6) discover('m_unfurl');
   });
   S.N = clamp(S.N, 0, 100);
-  // sprites: grow up and have babies
+  // §7.6 sprites: grow up and have babies
   S.sp.forEach(s => { if (s.baby && ++s.age >= 48) { s.baby = false; if (live) log(josa(nm2(s, 'ko'), '이', '가') + ' 어른이 됐어요.', nm2(s, 'en') + ' grew up.'); } });
   if (live) for (const k of ['root', 'dew', 'pebble']) {
     const adults = S.sp.filter(s => s.k === k && !s.baby); if (!adults.length) continue;
@@ -505,7 +512,7 @@ function tick(ts) {
       if (gen >= 3) discover('m_gen3');
     }
   }
-  // visitors
+  // §7.7 visitors
   const LIFE = { snail: 72, frog: 24, slime: 48 };
   S.mush.forEach(m => m.age++); S.mush = S.mush.filter(m => m.age < (LIFE[m.id] || 36));
   if (live && !vent && S.H > 84 && S.litter > .8 && !S.mush.some(m => m.id === 'snail') && Math.random() < .006) {
@@ -521,6 +528,7 @@ function tick(ts) {
     log(josa(DEXI[id].ko, '이', '가') + ' 찾아왔어요.', DEXI[id].en + ' came to visit.');
     discover(id);
   }
+  // §7.8 hidden violet
   if (live && S.design.soil === 'forest' && jarDay() >= 5 && !S.flags.violet && Math.random() < .003) {
     S.flags.violet = 1; addPlant('violet', .15); log('숲 흙에서 제비꽃 싹이 텄어요!', 'A violet sprouted from the forest soil!'); discover('violet');
   }
@@ -529,7 +537,7 @@ function tick(ts) {
 }
 function nm2(s, lang) { const id = s.v ? { pink: 'dew_pink', acorn: 'pebble_acorn', bud: 'root_bud' }[s.v] : s.k; const d = DEXI[id]; return lang ? d[lang] : nm(d); }
 
-// ================= first visit: fast time =================
+// ================= §8 first visit: fast time =================
 function introBeat(h) {
   switch (h) {
     case 6: S.plants.forEach(p => { if (isSurf(p.id)) p.g = .5; }); discover(S.design.moss); guide(TR('이끼가 자리를 잡고 숨을 쉬기 시작했어요.', 'The moss has settled in and started to breathe.')); break;
@@ -558,6 +566,7 @@ function goLive() {
     <p class="note">${TR('오늘 밤이나 내일 아침에 다시 열어 보세요. 흙 속에서 뭔가 꼼지락거려요…', 'Come back tonight or tomorrow morning. Something is wriggling in the soil…')}</p>
     <button class="big" data-close>${TR('좋아요', 'Okay')}</button>`);
 }
+// ================= §9 progress and rewards =================
 function checkMilestones() {
   const now = Date.now();
   if (S.phase !== 'live') return;
@@ -590,6 +599,7 @@ function checkMilestones() {
   if (h >= 21 || h < 5) discover('m_night');
   if (h >= 5 && h < 10 && fogAvg() > .2) discover('m_morning');
 }
+// ================= §10 while you were away =================
 const DIARY = [
   [s => count('dew') > 0, '솜뭉치들이 이끼 위에서 술래잡기를 했어요.', 'The puffs played tag on the moss.'],
   [s => count('pebble') > 0, '뚱이가 낙엽 한 장을 다 먹고 낮잠을 자요.', 'The roly finished a whole leaf and took a nap.'],
@@ -629,7 +639,7 @@ function fmtAway(ms) {
   return d ? d + '일 ' + (h % 24) + '시간' : h ? h + '시간 ' + (m % 60) + '분' : m + '분';
 }
 
-// ================= drawing helpers =================
+// ================= §11 drawing: sprites and plants drawn in code =================
 function ell(c, x, y, rx, ry, rot = 0) { c.beginPath(); c.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot, 0, Math.PI * 2); }
 function face(c, x, y, s = 1, sleep = false) {
   c.fillStyle = '#3a2f2a';
@@ -766,7 +776,7 @@ function drawMoldSpot(c, x, y, r) {
 }
 const PLANT_DRAW = { fern: drawFern, fittonia: drawFittonia, sorrel: drawSorrel, violet: drawViolet, clover: drawSorrel };
 
-// ================= scene =================
+// ================= §12 scene: light, room, textures =================
 const cv = $('#cv'), ctx = cv.getContext('2d');
 let DPR = 1;
 function resize() { DPR = Math.min(3, window.devicePixelRatio || 1); cv.width = CW * DPR; cv.height = CH * DPR; }
@@ -968,7 +978,8 @@ function corkPat(c) {
   }
   const p = c.createPattern(TEX.cork, 'repeat'); if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / TK)); return p;
 }
-// ================= the jar, seen from above at about 48° =================
+// ================= §13 the jar: shape, pouring, camera, zoom, drawScene =================
+// the jar, seen from above at about 48°
 // A level circle of radius r at height h shows as an ellipse centred (CX, hY(h)) with radii r and r*KY.
 // Game logic keeps its 1-D x (JX0..JX1); onSurf() turns x plus a depth z into a spot on the soil.
 const VIEW = 48 * Math.PI / 180, KY = Math.sin(VIEW), KV = Math.cos(VIEW);
@@ -1313,7 +1324,7 @@ function drawIcon(cvs, id, found = true) {
 }
 function drawThumbs() { document.querySelectorAll('canvas[data-icon]').forEach(el => drawIcon(el, el.dataset.icon, el.dataset.found !== '0')); }
 
-// ================= input on the jar =================
+// ================= §14 input on the jar (wipe, mold, zoom) =================
 function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * CW / r.width, (e.clientY - r.top) * CH / r.height]; }
 let wiping = false, wipeStart = 0, drag = null, pinch = 0;
 const ptrs = new Map();
@@ -1368,7 +1379,7 @@ function say(text, x, y) {
   clearTimeout(bubbleT); bubbleT = setTimeout(() => b.hidden = true, 1600);
 }
 
-// ================= UI =================
+// ================= §15 UI panels =================
 function guide(text) { const g = $('#guide'); if (!text) { g.hidden = true; S.guide = null; return; } S.guide = text; g.textContent = text; g.hidden = false; }
 function renderHeader() {
   $('#title').textContent = TR('병 속 정원', 'Jar Garden'); document.title = TR('병 속 정원', 'Jar Garden'); document.documentElement.lang = LANG;
@@ -1420,6 +1431,7 @@ function renderFeed() {
   const ids = Object.keys(S.dex).sort((a, b) => S.dex[b].ts - S.dex[a].ts).slice(0, 12);
   $('#feed').innerHTML = ids.length ? ids.map(id => `<li><button data-dex="${id}">${{ plant: '🌿', spirit: '✨', guest: '🍄', moment: '📷', deco: '🪨' }[DEXI[id].cat]} ${esc(nm(DEXI[id]))}<span>${TR(S.dex[id].d + '일째', 'day ' + S.dex[id].d)}</span></button></li>`).join('') : `<li class="muted">${TR('아직 없어요.', 'Nothing yet.')}</li>`;
 }
+// ---- §15.1 milestones list ----
 const STAGES = [
   ['build', '병 만들기', 'Build the jar', () => S.phase !== 'design'],
   ['m_fog', '첫 결로 닦기', 'Wipe the first fog', () => S.dex.m_fog],
@@ -1473,6 +1485,7 @@ function renderDesign() {
 }
 function renderAll() { renderHeader(); renderDesign(); renderGauges(); renderActions(); renderShelf(); renderFeed(); renderStages(); renderSpecies(); renderChart(); renderLog(); if (S.guide && !$('#guide').hidden) $('#guide').textContent = S.guide; }
 
+// ---- §15.2 button clicks, closing the lid, curtain and airing ----
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.opt) {
@@ -1523,7 +1536,7 @@ function doAct(a) {
   if (a === 'log') return openLog();
   renderAll(); save();
 }
-// ---- sheets ----
+// ================= §16 sheets: shop, guide, journal, help, terms =================
 let sheetClose = null;
 function openSheet(html, onClose, after) { $('#sheet').innerHTML = html; $('#back').hidden = false; sheetClose = onClose || null; $('#sheet').scrollTop = 0; if (after) after(); }
 function closeSheet() { $('#back').hidden = true; const f = sheetClose; sheetClose = null; if (f) f(); renderAll(); }
@@ -1552,6 +1565,7 @@ function openShop() {
     <p class="muted">${TR('데려오면 뚜껑을 잠깐 열어서 넣어요.', 'The lid opens briefly to put things in.')}</p>${items}`,
     () => { if (S.intro.pause === 'shop') { S.intro.pause = null; guide(TR('괜찮아요. 가게는 언제든 들를 수 있어요.', 'No problem. The shop is always open.')); } }, drawThumbs);
 }
+// ---- §16.1 buying ----
 function buy(id) {
   const it = SHOP.find(s => s.id === id); if (!it || S.coins < it.price) return;
   S.coins -= it.price; S.vent = Math.max(S.vent, 1); S.H = Math.max(30, S.H - 8); fx.liftT = performance.now();
@@ -1596,7 +1610,7 @@ function termsHTML() { return `<div class="note muted" style="font-size:12.5px">
 $('#btnHelp').onclick = openHelp;
 $('#btnTerms').onclick = () => openSheet(`<h2>${TR('이용 안내', 'Terms of use')}${X()}</h2>${termsHTML()}`);
 $('#btnLang').onclick = () => { LANG = LANG === 'en' ? 'ko' : 'en'; try { localStorage.setItem(LKEY, LANG); } catch (e) { } if (S.guide) guide(null); renderAll(); };
-// ---- discovery card ----
+// ================= §17 discovery card =================
 let cardOpen = false, cardId = null;
 function showNextCard() {
   if (cardOpen || !cardQ.length) return;
@@ -1607,7 +1621,7 @@ function showNextCard() {
 }
 $('#cardOk').onclick = () => { $('#card').hidden = true; cardOpen = false; renderAll(); save(); setTimeout(showNextCard, 250); };
 
-// ================= main loop =================
+// ================= §18 main loop and start =================
 let lastIntro = 0;
 function step() {
   const now = Date.now();
