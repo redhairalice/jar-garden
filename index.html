@@ -104,16 +104,25 @@ h3 { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); font-weight: 700; 
 .sp:hover, .sp.on { background: var(--paper); }
 .sp i { width: 10px; height: 10px; border-radius: 50%; }
 .sp span { color: var(--muted); font-size: 12px; }
-.req { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; margin-bottom: 6px; }
-.req b { font-weight: 600; color: var(--muted); font-size: 12px; } .req em { font-style: normal; font-size: 12px; }
-.req.done { opacity: .5; } .req.done span { text-decoration: line-through; }
+.qrow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 4px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; font-size: 12.5px; line-height: 1.3; }
+.qrow span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qrow.muted span { white-space: normal; }
+.qrow b { font-weight: 600; color: var(--muted); font-size: 11.5px; } .qrow em { font-style: normal; font-size: 11.5px; white-space: nowrap; }
+#quests { display: flex; flex-direction: column; gap: 4px; width: 100%; max-width: 560px; margin: 0 auto; }
+#quests[hidden] { display: none; }
 #chart { width: 100%; height: 110px; display: block; }
 .legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
 @media (min-width: 1101px) { #app { height: 100%; } .side, .mapcol { overflow-y: auto; } .main { overflow: hidden; } }
 body.designing #stage { max-width: calc((100svh - 500px) * 400 / 480); }
 @media (max-width: 1100px) { .main { grid-template-columns: minmax(0, 1fr) 300px; } }
-@media (max-width: 760px) { .main { grid-template-columns: 1fr; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } }
+@media (max-width: 760px) { .main { grid-template-columns: 1fr; } .seg button { padding: 6px 8px; } .controls .btn { padding: 6px 9px; } .controls { gap: 6px; } .side { border-left: 0; border-top: 1px solid var(--line); } .topbar { padding: 8px 14px; gap: 8px; } .clock { display: none; } .mapcol { padding: 10px 14px; } #stage { max-width: 560px; } #statebox { display: none; } }
+#hud { position: absolute; left: 10px; top: 10px; display: flex; flex-direction: column; gap: 4px; padding: 5px 7px; border-radius: 10px; background: rgba(18, 23, 20, .62); border: 1px solid rgba(255, 255, 255, .08); pointer-events: none; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#hud[hidden] { display: none; }
+.hud-row { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1; }
+.hud-bar { position: relative; width: 46px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .14); }
+.hud-band { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: rgba(111, 158, 82, .55); }
+.hud-dot { position: absolute; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 #guide { position: absolute; left: 10px; right: 10px; top: 10px; background: rgba(18, 23, 20, .9); border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 #guide[hidden] { display: none; }
 #bubble { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: rgba(18, 23, 20, .92); border: 1px solid var(--line); border-radius: 10px; padding: 2px 8px; font-size: 12.5px; white-space: nowrap; }
@@ -188,16 +197,17 @@ footer button { text-decoration: underline; color: var(--muted); font-size: 11.5
       <div class="maphead"><span class="pname" id="pName"></span><span class="psub" id="pSub"></span></div>
       <div id="stage">
         <canvas id="cv" width="400" height="480"></canvas>
+        <div id="hud" hidden></div>
         <div id="guide" hidden></div>
         <div id="bubble" hidden></div>
         <div id="zoom"><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="1" aria-label="Zoom in">+</button></div>
       </div>
+      <div id="quests" hidden></div>
       <div id="design" hidden></div>
       <div class="controls" id="controls"></div>
     </div>
     <aside class="side" id="side">
-      <div id="reqbox" hidden><h3 id="hReq"></h3><div id="reqlist"></div></div>
-      <div><h3 id="hState"></h3><div class="tiles2" id="gauges"></div></div>
+      <div id="statebox"><h3 id="hState"></h3><div class="tiles2" id="gauges"></div></div>
       <div><h3 id="hLife"></h3><div id="splist"></div></div>
       <div><h3 id="hChart"></h3><canvas id="chart" width="600" height="220"></canvas><div class="legend" id="legend"></div></div>
     </aside>
@@ -1423,10 +1433,19 @@ function renderHeader() {
   for (const k in H) { const el = $('#' + k); if (el) el.textContent = TR(...H[k]); }
 }
 function renderGauges() {
-  const el = $('#gauges');
+  const el = $('#gauges'), hud = $('#hud');
   const L = Math.round(lightAt(Date.now()));
-  const g = [[TR('습도', 'Humidity'), S.H, [65, 92], Math.round(S.H) + '%'], [TR('빛', 'Light'), L, [40, 80], L < 10 ? TR('밤', 'night') : L + ''], [TR('곰팡이', 'Mold'), S.M, [0, 15], Math.round(S.M) + ''], [TR('양분', 'Nutrients'), S.N, [30, 90], Math.round(S.N) + '']];
+  const g = [
+    [TR('습도', 'Humidity'), S.H, [65, 92], Math.round(S.H) + '%', '💧'],
+    [TR('빛', 'Light'), L, [40, 80], L < 10 ? TR('밤', 'night') : L + '', '☀️'],
+    [TR('곰팡이', 'Mold'), S.M, [0, 15], Math.round(S.M) + '', '🍄'],
+    [TR('양분', 'Nutrients'), S.N, [30, 90], Math.round(S.N) + '', '🌱'],
+  ];
   el.innerHTML = g.map(([n, v, [a, b], txt]) => `<div class="tile"><div class="k">${n}</div><div class="v">${S.phase === 'design' ? '–' : txt}</div><div class="bar"><div class="band" style="left:${a}%;width:${b - a}%"></div>${S.phase === 'design' ? '' : `<div class="fill" style="left:${clamp(v, 1, 99)}%"></div>`}</div></div>`).join('');
+  if (hud) {
+    hud.hidden = S.phase === 'design';
+    if (!hud.hidden) hud.innerHTML = g.map(([, v, [a, b], , ic]) => `<div class="hud-row"><span>${ic}</span><div class="hud-bar"><div class="hud-band" style="left:${a}%;width:${b - a}%"></div><div class="hud-dot" style="left:${clamp(v, 2, 98)}%"></div></div></div>`).join('');
+  }
 }
 function renderActions() {
   const el = $('#controls');
@@ -1712,13 +1731,12 @@ function reqAdd(id, a = 1) {
   if (checkQuests() || changed) { renderReqs(); renderHeader(); save(); }
 }
 function renderReqs() {
-  const box = $('#reqbox'); if (S.phase !== 'live') { box.hidden = true; return; }
+  const box = $('#quests'); if (S.phase !== 'live') { box.hidden = true; return; }
   checkQuests();
   box.hidden = false;
-  $('#hReq').textContent = TR('진행 퀘스트', 'Quests');
-  $('#reqlist').innerHTML = S.quest.open.length
-    ? S.quest.open.map(x => { const q = QUEST_MAP[x.id]; return `<div class="req"><span>${esc(nm(q))}</span><b>${x.c}/${q.n || 1}</b><em>🪙 ${q.coin}</em></div>`; }).join('')
-    : `<div class="muted" style="font-size:13px">${TR('모든 퀘스트를 마쳤어요. 새 퀘스트는 곧 생겨요', 'All quests done. More coming soon')}</div>`;
+  box.innerHTML = S.quest.open.length
+    ? S.quest.open.map(x => { const q = QUEST_MAP[x.id]; return `<div class="qrow"><span>📜 ${esc(nm(q))}</span><b>${x.c}/${q.n || 1}</b><em>🪙${q.coin}</em></div>`; }).join('')
+    : `<div class="qrow muted"><span>📜 ${TR('모든 퀘스트를 마쳤어요. 새 퀘스트는 곧 생겨요', 'All quests done. More coming soon')}</span></div>`;
 }
 
 // ================= §17 discovery card =================
